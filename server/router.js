@@ -304,6 +304,7 @@ router.get('/api/contest/streamSubmission', contest.streamSubmissionInfo);
 router.post('/api/contest/getRank', contest.getRank);
 router.post('/api/contest/getRankAt', contest.getRankAt);
 router.post('/api/contest/getParticipantTimeline', contest.getParticipantTimeline);
+router.post('/api/contest/getResolverData', contest.getResolverData);
 router.post('/api/contest/setScoreboardReveal', contest.setScoreboardReveal);
 router.post('/api/contest/startSystest', contest.startSystest);
 const contestHacks = require('./api/contest/hacks');

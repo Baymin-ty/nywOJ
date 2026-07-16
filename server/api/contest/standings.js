@@ -670,6 +670,72 @@ const virtualStandingOf = async (cid, vp) => {
   };
 };
 
+// ---- 滚榜数据（ICPC resolver，仅 acm）----
+// 一次性打包：封榜刻榜单（带 ?N 掩码计数）+ 终刻榜 + 每个待揭示单元格的
+// 最终结局。前端状态机只做展示与排序动画，计分全部来自这里 —— sealed +
+// pendingCells 必须能推导出 final（logic 回归断言这一点）。
+const computeResolverData = async (cid) => {
+  const ctx = await loadContext(cid);
+  if (!ctx) return null;
+  const format = ctx.contest.format || 'oi';
+  if (format !== 'acm') return { error: '滚榜目前仅支持 ACM 赛制' };
+  const freeze = ctx.cfg.scoreboard && ctx.cfg.scoreboard.freeze || {};
+  if (!freeze.enabled) return { error: '该比赛未开启封榜，没有可揭示的提交' };
+
+  const atEnd = Number.MAX_SAFE_INTEGER;
+  const sealed = await computeStandings(cid, { atSec: atEnd, masked: true });
+  const final = await computeStandings(cid, { atSec: atEnd, masked: false });
+  if (!sealed || !final) return null;
+
+  const wrongTrySec = (ctx.cfg.penalty && ctx.cfg.penalty.wrongTryMinutes || 20) * 60;
+  const finalByKey = new Map(final.rank.map((r) => [r.key, r]));
+
+  // 封榜期有提交的单元格（sealed cell.masked>0）→ 终局结果与罚时增量
+  const pendingCells = [];
+  for (const row of sealed.rank) {
+    const finalRow = finalByKey.get(row.key);
+    if (!finalRow) continue;
+    for (const idx of Object.keys(row.detail)) {
+      const cell = row.detail[idx];
+      if (!cell || !cell.masked) continue;
+      const fCell = finalRow.detail[idx] || {};
+      if (fCell.ac) {
+        pendingCells.push({
+          key: row.key,
+          idx: Number(idx),
+          attemptsBefore: cell.tries || 0,
+          finalOutcome: 'ac',
+          acTime: fCell.time,
+          finalTries: fCell.tries || 0,
+          // 揭示为 AC 时行罚时的增量（time + AC 前错误数×罚时）
+          addPenalty: fCell.time + (fCell.tries || 0) * wrongTrySec,
+          firstBlood: !!fCell.firstBlood,
+        });
+      } else {
+        pendingCells.push({
+          key: row.key,
+          idx: Number(idx),
+          attemptsBefore: cell.tries || 0,
+          finalOutcome: 'fail',
+          finalTries: fCell.tries || 0,
+          firstBlood: false,
+        });
+      }
+    }
+  }
+
+  return {
+    title: ctx.contest.title,
+    problems: ctx.problemInfo,
+    freezeStartSec: sealed.freezeStartSec,
+    durationSec: ctx.durationSec,
+    wrongTrySec,
+    sealed: sealed.rank,
+    final: final.rank,
+    pendingCells,
+  };
+};
+
 // ---- 最终榜固化（closeContest 时调用）----
 
 const persistFinalStandings = async (cid) => {
@@ -696,6 +762,7 @@ const buildContestRank = async (cid, options = {}) => {
 
 module.exports = {
   computeStandings,
+  computeResolverData,
   participantTimeline,
   persistFinalStandings,
   buildContestRank,

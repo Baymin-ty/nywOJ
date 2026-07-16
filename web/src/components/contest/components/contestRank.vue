@@ -20,6 +20,10 @@
     <el-button v-if="canManage && meta.frozen" size="small" type="warning" plain @click="reveal(true)">
       解榜
     </el-button>
+    <el-button v-if="canManage && meta.done && isAcm" size="small" type="primary" plain
+      @click="$router.push('/contest/' + cid + '/resolver')">
+      滚榜
+    </el-button>
   </div>
 
   <el-table :data="rows" :header-cell-style="{ textAlign: 'center' }" :cell-style="CellStyle"

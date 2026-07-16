@@ -7,7 +7,8 @@
 
 | 方案 | commit |
 |------|--------|
-| 02 虚拟参赛 | 2026-07-16 完成（服务端 + 前端 + 26 项回归；组队场与列表页按钮记 backlog） |
+| 04 滚榜（ICPC 揭榜动画） | 2026-07-16 完成（数据端点 + 全屏播放器 + 29 项专项回归） |
+| 02 虚拟参赛 | `88c6da23` / `9c9f3189` 服务端、前端与 26 项回归；组队场与列表页按钮记 backlog |
 | 15 Legacy 判题退役验收 | `0c504276` 清理：退役 legacy 判题分支 + 废弃模块下线 |
 | 14 回归测试收敛进 CI | `19fc2b1e` 夯实 M1：logic/e2e 分层 + GitHub Actions |
 | 13 榜单引擎增量缓存 + 索引 | `b2118f37` 夯实 M2：榜单引擎增量缓存 + submission 索引 |
@@ -19,8 +20,6 @@
 
 | # | 方案 | 类型 | 规模 | 前置依赖 | 状态 |
 |---|------|------|------|---------|------|
-| [02](02-virtual-participation.md) | 虚拟参赛 | 新功能 | L | — | **进行中**：`virtualStore.js` + `add_virtual.sql` 已落地，缺路由/榜单接线/前端 |
-| [04](04-resolver.md) | 滚榜（ICPC 揭榜动画） | 新功能 | M | — | 未开始 |
 | [05](05-plagiarism.md) | 代码查重（算法层 + LLM 判读） | 新功能 | L | — | 未开始 |
 | [06](06-problem-lists.md) | 题单 / 训练计划 | 新功能 | M | — | 未开始 |
 | [07](07-practice-stats.md) | 练习统计（热力图/分布/错题本） | 新功能 | M | —（索引已就绪） | 未开始 |
@@ -34,10 +33,9 @@
 ## 推荐执行顺序
 
 ```
-02（收尾） → 04 → 05 → 06 → 07 → 09 → 08 → 12 → 10
+05 → 06 → 07 → 09 → 08 → 12 → 10
 ```
 
-02 与已合入的榜单缓存都改 `server/api/contest/standings.js` 与 policy，改动时注意回归。
 10（移动端）改动面全是前端高频页，放在其他前端改动落定之后。
 
 ## 公共约定（每个方案都遵循）
@@ -48,7 +46,7 @@
 4. **DB 迁移**：新建 `server/db/add_<name>.sql`，幂等写法参照 `server/db/add_judgeProfile.sql`（information_schema 判存在再 ALTER）；同时加进 `deploy/upgrade/cloud-upgrade.sh` 的迁移清单。云端维护流程见 [docs/ops-maintenance.md](../ops-maintenance.md)。
 5. **前端**：axios 走 `web/src/assets/common.js` 封装；组件按域放 `web/src/components/<域>/`；路由在 `web/src/router/router.js`；权限键与登录态来自 `/api/auth/getSessionInfo`（Vuex store）。
 6. **ECharts 在 tab 内的坑**：隐藏 tab 尺寸为 0 时 resize 会崩——跳过 0 尺寸 + try/catch，切 tab 时重渲染而非 resize。
-7. **验收**：每个方案的验收清单跑绿再提交；任何方案不得破坏比赛系统 47 项回归与判题 e2e。
+7. **验收**：每个方案的验收清单跑绿再提交；任何方案不得破坏完整 logic 回归与判题 e2e。
 
 ## Backlog（本期不做，记录备查）
 

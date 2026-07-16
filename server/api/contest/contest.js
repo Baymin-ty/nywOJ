@@ -18,7 +18,7 @@ const {
   normalizeFormat, formatLabel, resolveConfig, validateConfigPatch, legacyTypeOf,
 } = require('./formats');
 const {
-  buildContestRank, computeStandings, participantTimeline,
+  buildContestRank, computeStandings, computeResolverData, participantTimeline,
   persistFinalStandings, invalidateStandings, invalidateVirtualStandings,
 } = require('./standings');
 const { ensureSchema: ensureVirtualSchema } = require('./virtualStore');
@@ -779,6 +779,21 @@ exports.getParticipantTimeline = handler(async (req, res) => {
   });
   if (!result) return fail(res, '无此比赛');
   return ok(res, result);
+});
+
+// 滚榜数据（ICPC resolver）：封榜刻榜单 + 终刻榜 + 待揭示单元格终局。
+// 仅管理可用、仅已结束的 ACM 赛 —— 数据一次性打包，前端纯本地状态机播放。
+exports.getResolverData = handler(async (req, res) => {
+  const { cid } = req.body;
+  const v = await loadView(req, cid);
+  if (!v) return fail(res, '无此比赛');
+  if (!v.caps.manage) return fail(res, '无权使用该比赛的滚榜功能', 403);
+  if (!v.contest.done) return fail(res, '比赛结束后才能滚榜', 403);
+
+  const data = await computeResolverData(cid);
+  if (!data) return fail(res, '无此比赛');
+  if (data.error) return fail(res, data.error);
+  return ok(res, { data });
 });
 
 // 启动终测（CF）：pretest 通过的提交按全量数据 + 成功 hack 数据重测

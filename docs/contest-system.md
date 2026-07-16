@@ -18,7 +18,7 @@
 | `store.js` | getContest / isReg / getContestProblems 等 DB 访问 |
 | `policy.js` | **核心**：contestStatus、canManageContest、resolveView → capabilities |
 | `formats.js` | 赛制注册表：preset、resolveConfig（深合并）、validateConfigPatch、legacyTypeOf |
-| `standings.js` | 事件回放榜单引擎（见下） |
+| `standings.js` | 事件回放榜单引擎 + ACM 滚榜数据（见下） |
 | `teams.js` | 队伍 CRUD、邀请码加入、队长/管理员管理 |
 | `hacks.js` | CF hack 提交/列表/判定编排 |
 | `health.js` | 比赛体检 checklist |
@@ -106,6 +106,14 @@ OI/IOI 的推导与重构前逐接口等价（M1 用 e2e 基线 diff 验收过�
 - **horizon**：回放上限 = min(当前时刻, 比赛时长)；作业例外 —— 迟交窗口内 horizon 越过 deadline（`horizonLimitOf`）。
 - **固化**：closeContest → `persistFinalStandings` 写 `contestFinalStandings`。历史回放本身由 submission 表天然持久。
 
+### ACM 滚榜（ICPC Resolver）
+
+- 仅已结束、已开启封榜的 ACM 比赛可用，且仅比赛管理者可访问。
+- `getResolverData { cid }` 一次返回封榜刻榜单 `sealed`、终刻榜 `final` 与待揭示单元格
+  `pendingCells`。罚时与最终结局全由服务端事件回放引擎计算，前端只负责播放状态机。
+- 前端路由 `/contest/:cid/resolver`：从末位开始逐格揭示，AC 后按过题数/罚时上浮，支持
+  空格或→前进、←回退、A 自动播放、+/- 调速与 Esc 退出。
+
 ## CF 赛制（M3）
 
 1. **pretest**：`data/<pid>/config.json` 的 `pretests: [caseIndex...]`（数据配置页勾选）。赛中提交写 `judgeScope='pretest'`，worker 按 scope 过滤测试点，全过显示 "Pretests Passed"。
@@ -159,6 +167,7 @@ OI/IOI 的推导与重构前逐接口等价（M1 用 e2e 基线 diff 验收过�
 - `contestList.vue` / `homeworkList.vue`：比赛/作业分列表，分创建入口。
 - `contestMain.vue`：管理 tab 分区 —— 基本信息 / 赛制与规则（format 选择器切 preset + 独立开关）/ 危险操作（终测/重测/结束/重算）；作业模式文案裁剪 + 迟交提示条；选手侧按 format 显示差异化 tab（CF 的 Hack、组队的队伍）。
 - `components/contestRank.vue`：服务端分页 + 时间轴滑块（拖动调 getRankAt，封榜/截止刻度）+ 赛制感知单元格（分数/AC+罚时/CF 分+hack/迟交标记+完成度）+ 一血高亮 + 点选手弹 echarts 双轴曲线（注意隐藏 tab 内 0 尺寸不 init/resize）。
+- `resolverPage.vue`：ACM 赛后全屏滚榜播放器，本地状态机 + FLIP 行位移动画，支持前进/回退/自动播放。
 - `components/problemManage.vue`：每题体检状态点（hover 看明细）。
 - `components/hackPanel.vue` / `teamPanel.vue`：hack 面板、队伍面板。
 

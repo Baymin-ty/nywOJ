@@ -45,6 +45,7 @@ const homeworkList = () => import(/* webpackChunkName: "page-homework-list" */ '
 const contestMain = () => import(/* webpackChunkName: "page-contest-main" */ '@/components/contest/contestMain.vue')
 const contestPlayer = () => import(/* webpackChunkName: "page-contest-player" */ '@/components/contest/contestPlayer.vue')
 const contestProblem = () => import(/* webpackChunkName: "page-contest-problem" */ '@/components/contest/contestProblem.vue')
+const resolverPage = () => import(/* webpackChunkName: "page-contest-resolver" */ '@/components/contest/resolverPage.vue')
 
 const systemManage = () => import(/* webpackChunkName: "page-admin-system" */ "@/components/admin/systemManage")
 const permissionCenter = () => import(/* webpackChunkName: "page-admin-permissions" */ "@/components/admin/permissionCenter")
@@ -562,6 +563,12 @@ const router = createRouter({
             activeTitle: '/contest'
         },
         path: '/contest/:cid/problem/:idx', component: contestProblem,
+    }, {
+        meta: {
+            title: '滚榜',
+            activeTitle: '/contest'
+        },
+        path: '/contest/:cid/resolver', component: resolverPage,
     }, {
         meta: {
             title: '用户设置',
