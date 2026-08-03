@@ -34,7 +34,7 @@ const cookie = require('cookie');
 const signature = require('cookie-signature');
 const db = require('../../db');
 const { sessionSecret } = require('../../sessionSecret');
-const { getLanguage, stdioFiles, COMPILE_LIMITS, DEFAULT_ENV } = require('./languages');
+const { getLanguage, stdioFiles, compileStdioFiles, COMPILE_LIMITS, GCC_GUARD, DEFAULT_ENV } = require('./languages');
 const sandboxClient = require('./sandbox');
 
 const SANDBOX_WS = sandboxClient.streamUrl;
@@ -62,7 +62,7 @@ const compile = (code, lang) =>
   runSandbox({
     command: lang.compileArgs,
     env: lang.compileEnv || DEFAULT_ENV,
-    stdio: stdioFiles(),
+    stdio: compileStdioFiles(),
     ...COMPILE_LIMITS,
     inputFiles: { [lang.sourceFile]: { content: code } },
     outputFiles: ['stdout', 'stderr'],

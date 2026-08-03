@@ -83,7 +83,23 @@
               </el-button>
             </div>
             <div class="kv"><span class="k">文件名</span>
-              <el-input v-model="f.name" size="small" placeholder="留空=按语言，如 solution.h" />
+              <el-input v-if="!isLangMap(f.name)" v-model="f.name" size="small"
+                :placeholder="i === primarySourceIndex ? '留空=按语言，如 solution.h' : '如 extra.cpp'" />
+              <span v-else class="by-lang-flag">按语言命名</span>
+            </div>
+            <!-- 主代码槽可以按语言命名：grader 用 #include \"solution.h\" / import solution 找它 -->
+            <div v-if="i === primarySourceIndex" class="kv">
+              <span class="k"></span>
+              <el-button link type="primary" size="small" @click="toggleSlotLangNames(f)">
+                {{ isLangMap(f.name) ? '改回单一文件名' : '按语言分别命名' }}
+              </el-button>
+            </div>
+            <div v-if="i === primarySourceIndex && isLangMap(f.name)" class="lang-name-list">
+              <div v-for="l in langNames" :key="l" class="lang-name-row">
+                <span class="lang-name-tag">{{ l }}</span>
+                <el-input :model-value="f.name[l] || ''" size="small" :placeholder="defaultSourceName(l)"
+                  @update:model-value="(v) => setSlotLangName(f, l, v)" />
+              </div>
             </div>
             <div class="kv"><span class="k">展示名</span>
               <el-input v-model="f.label" size="small" />
@@ -174,6 +190,14 @@
             <span class="block-num">④</span>
             <span class="block-title">编译</span>
             <span class="block-sub">把「提交文件 + 资产」编译成可执行文件；下面的运行步骤用产物名引用它</span>
+            <div class="lang-support">
+              <span>本题可提交的语言：</span>
+              <el-tag v-for="l in supportedLangs" :key="l" size="small" effect="plain" class="mr4">{{ l }}</el-tag>
+              <el-tag v-if="!supportedLangs.length" size="small" type="danger" effect="plain">无（编译步骤缺语言分支）</el-tag>
+              <span v-if="unsupportedLangs.length" class="lang-support-miss">
+                未配置：{{ unsupportedLangs.join('、') }}
+              </span>
+            </div>
           </div>
           <el-button size="small" plain @click="addCompile">
             <el-icon class="el-icon--left">
@@ -210,10 +234,46 @@
             <span>输入 = 选手主代码；文件名与编译命令按选手所选语言自动决定，生成可执行文件「{{ c.id }}」。仅适合「只编译选手那一个文件」。</span>
           </div>
           <template v-else>
+            <!-- 语言分支：一条命令走天下，或者每种语言各写一条 -->
+            <div class="kv"><span class="k">适用语言</span>
+              <div class="branch-bar">
+                <el-tag v-for="b in branchesOf(c)" :key="b" size="small"
+                  :effect="curBranch(c, ci) === b ? 'dark' : 'plain'"
+                  :closable="branchesOf(c).length > 1" class="branch-chip"
+                  @click="activeBranches[ci] = b" @close="removeBranch(c, ci, b)">{{ branchLabel(b) }}</el-tag>
+                <el-select v-if="branchesOf(c).length === 1" :model-value="branchesOf(c)[0]" size="small"
+                  class="branch-pick" @update:model-value="(v) => renameBranch(c, branchesOf(c)[0], v)">
+                  <el-option label="所有语言" value="*" />
+                  <el-option v-for="l in langNames" :key="l" :label="'仅 ' + l" :value="l" />
+                </el-select>
+                <el-dropdown v-if="addableBranches(c).length" @command="(l) => addBranch(c, ci, l)">
+                  <el-button link type="primary" size="small">+ 语言分支</el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item v-for="l in addableBranches(c)" :key="l" :command="l">
+                        {{ branchLabel(l) }}
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </div>
+            <div class="branch-hint">
+              <el-icon>
+                <InfoFilled />
+              </el-icon>
+              <span v-if="branchesOf(c)[0] === '*' && branchesOf(c).length === 1">
+                当前这条命令对所有语言生效。若命令只适用于某种语言（如 grader.cpp 需要 g++），把上面切成「仅 C++」，
+                再用「+ 语言分支」为别的语言补一条——没有分支的语言会被禁止提交。
+              </span>
+              <span v-else>正在编辑「{{ branchLabel(curBranch(c, ci)) }}」分支；只有配了分支的语言才允许提交本题。</span>
+            </div>
             <div class="kv"><span class="k">输入文件</span>
-              <el-select v-model="c.inputs" multiple filterable style="width: 100%;"
-                placeholder="从选手文件 / 出题人资产里选要一起编译的文件">
+              <el-select :model-value="branchField(c, ci, 'inputs') || []" multiple filterable style="width: 100%;"
+                placeholder="从选手文件 / 出题人资产里选要一起编译的文件"
+                @update:model-value="(v) => setBranchField(c, ci, 'inputs', v)">
                 <el-option-group label="选手提交的文件">
+                  <el-option label="选手主代码（按语言自动命名）" value="submit.main" />
                   <el-option v-for="o in submitFileOptions" :key="'s' + o.value" :label="o.label" :value="o.value" />
                 </el-option-group>
                 <el-option-group label="出题人资产">
@@ -221,9 +281,29 @@
                 </el-option-group>
               </el-select>
             </div>
-            <div class="sub-label">编译命令（每行一个参数，产物请用 <code>-o {{ c.id }}</code>）</div>
-            <el-input type="textarea" :rows="3" :model-value="cmdText(c)" @input="(v) => setCmdText(c, v)"
-              class="cmd-input" placeholder="/usr/bin/g++-9&#10;-O2&#10;grader.cpp&#10;-o&#10;prog" />
+            <div class="sub-label">
+              编译命令（每行一个参数；<code>{{ '{source}' }}</code> = 选手主代码文件名，
+              <code>{{ '{output}' }}</code> = 产物名 {{ c.id }}）
+            </div>
+            <el-input type="textarea" :rows="3" :model-value="branchCmdText(c, ci)"
+              @update:model-value="(v) => setBranchCmd(c, ci, v)" class="cmd-input"
+              placeholder="g++&#10;-O2&#10;grader.cpp&#10;-o&#10;{output}" />
+            <div class="adv-toggle" @click="advanced[ci] = !advanced[ci]">
+              <el-icon>
+                <component :is="advanced[ci] ? 'ArrowDown' : 'ArrowRight'" />
+              </el-icon>
+              高级：产物文件 / 运行命令（解释型语言需要）
+            </div>
+            <div v-if="advanced[ci]" class="adv-body">
+              <div class="sub-label">产物文件（每行一个，留空 = 只保留可执行文件 {{ c.id }}）</div>
+              <el-input type="textarea" :rows="2" :model-value="branchListText(c, ci, 'artifacts')"
+                @update:model-value="(v) => setBranchList(c, ci, 'artifacts', v)" class="cmd-input"
+                placeholder="grader.py&#10;{source}" />
+              <div class="sub-label">运行命令（每行一个参数，留空 = 直接运行第一个产物）</div>
+              <el-input type="textarea" :rows="2" :model-value="branchListText(c, ci, 'runArgs')"
+                @update:model-value="(v) => setBranchList(c, ci, 'runArgs', v)" class="cmd-input"
+                placeholder="python3&#10;grader.py" />
+            </div>
           </template>
         </div>
       </section>
@@ -453,7 +533,11 @@ export default {
       stored: false,
       loading: false,
       saving: false,
-      fixedLangs: ['C', 'C++', 'Python3', 'Java', 'Kotlin', 'Pascal', 'Rust', 'Go', 'Swift', 'Haskell', 'C#', 'F#'],
+      // 评测机注册的语言（含每种语言下选手主文件的默认名），由 getJudgeProfile 返回
+      langs: [],
+      // 每个编译步骤当前正在编辑的语言分支 / 高级项是否展开，按步骤下标存
+      activeBranches: {},
+      advanced: {},
       // assets
       assets: [],
       activeAsset: null,
@@ -477,14 +561,27 @@ export default {
     dirty() { return this.currentJson !== this.savedJson; },
     assetDirty() { return this.assetContent !== this.assetSavedContent; },
     assetNames() { return (this.profile.assets || []).map(a => a.name); },
-    // 具名的提交文件（可作为编译输入）；留空名的主代码走 auto 编译，不在此列
-    submitNames() { return (this.profile.submit.files || []).map(f => f.name).filter(Boolean); },
+    // 具名的提交文件（可作为编译输入）；主代码用 `submit.main` 引用，不在此列
+    submitNames() {
+      return (this.profile.submit.files || [])
+        .filter((f, i) => i !== this.primarySourceIndex)
+        .map(f => f.name).filter(n => typeof n === 'string' && n);
+    },
     // 自定义编译「输入文件」下拉里，选手文件显示成「展示名 (文件名)」更直观
     submitFileOptions() {
       return (this.profile.submit.files || [])
-        .filter(f => f.name)
-        .map(f => ({ value: f.name, label: f.label ? `${f.label}（${f.name}）` : f.name }));
+        .map((f, i) => ({ f, i }))
+        .filter(({ f, i }) => i !== this.primarySourceIndex && typeof f.name === 'string' && f.name)
+        .map(({ f }) => ({ value: f.name, label: f.label ? `${f.label}（${f.name}）` : f.name }));
     },
+    primarySourceIndex() { return (this.profile.submit.files || []).findIndex(f => f && f.kind === 'source'); },
+    langNames() { return this.langs.map(l => l.name); },
+    // 与服务端 judge/compilePlan.js 同一套规则：每个编译步骤都能解析出命令的语言才可提交
+    supportedLangs() {
+      const steps = this.profile.compile || [];
+      return this.langNames.filter(name => steps.every(step => this.resolvesFor(step, name)));
+    },
+    unsupportedLangs() { return this.langNames.filter(n => !this.supportedLangs.includes(n)); },
     compileIds() { return (this.profile.compile || []).map(c => c.id); },
     execTargets() { return this.compileIds; },
     assetLang() {
@@ -556,6 +653,7 @@ export default {
           this.savedJson = JSON.stringify(this.profile);
           this.stored = res.data.data.stored;
           this.assets = res.data.data.assets || [];
+          this.langs = res.data.data.langs || [];
         } else {
           this.$message.error(res.data.message || '加载失败');
         }
@@ -807,15 +905,152 @@ export default {
       if (mode === 'auto') {
         c.command = 'auto';
         c.inputs = [];
+        delete c.artifacts;
+        delete c.runArgs;
       } else {
-        // 自定义：默认带上具名提交文件 + 资产作为输入，命令给个 g++ 起手式
-        const inputs = [...this.submitNames, ...this.assetNames];
-        c.inputs = inputs.length ? inputs : [];
-        c.command = ['/usr/bin/g++-9', '-O2', '-std=c++14', ...(c.inputs.length ? [c.inputs[0]] : []), '-o', c.id || 'prog'];
+        // 自定义：默认带上资产 + 选手主代码作为输入，命令给个 g++ 起手式。
+        // 主代码用 {source} 引用，这样换语言时命令不用改文件名。
+        const assetCpp = this.assetNames.find(n => /\.(cpp|cc|cxx)$/i.test(n));
+        c.inputs = [...this.assetNames, ...this.submitNames, 'submit.main'];
+        c.command = ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE',
+          assetCpp || '{source}', '-o', '{output}'];
       }
     },
-    cmdText(c) { return Array.isArray(c.command) ? c.command.join('\n') : ''; },
-    setCmdText(c, text) { c.command = text.split('\n').map(s => s.trim()).filter(Boolean); },
+
+    // ---- 编译步骤的语言分支 ----
+    // 字段（command / inputs / artifacts / runArgs）要么是一个值（所有语言共用，
+    // 记为 '*' 分支），要么是 { 语言名: 值 } 映射。分支集合以 command 为准。
+    isLangMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v); },
+    branchesOf(c) { return this.isLangMap(c.command) ? Object.keys(c.command) : ['*']; },
+    branchLabel(b) { return b === '*' ? '所有语言' : b; },
+    curBranch(c, ci) {
+      const list = this.branchesOf(c);
+      const cur = this.activeBranches[ci];
+      return list.includes(cur) ? cur : list[0];
+    },
+    addableBranches(c) {
+      const used = this.branchesOf(c);
+      // 已经有 '*' 兜底时不再提供 '*'
+      return [...this.langNames, '*'].filter(l => !used.includes(l));
+    },
+    // 注意：这里只能用 `in` / 直接取值来读映射，`hasOwnProperty` 不会被 Vue 的
+    // 响应式代理跟踪，新增语言分支后 supportedLangs 之类的 computed 不会刷新。
+    branchField(c, ci, field) {
+      const v = c[field];
+      if (!this.isLangMap(v)) return v;              // 平铺值对所有分支生效
+      const b = this.curBranch(c, ci);
+      return b in v ? v[b] : v['*'];                 // 与服务端 pickForLang 一致
+    },
+    setBranchField(c, ci, field, value) {
+      const b = this.curBranch(c, ci);
+      if (!this.isLangMap(c.command)) { c[field] = value; return; }   // 单分支：字段保持平铺
+      if (!this.isLangMap(c[field])) {
+        const old = c[field];
+        c[field] = {};
+        if (old !== undefined && b !== '*') c[field]['*'] = old;
+      }
+      c[field][b] = value;
+    },
+    branchCmdText(c, ci) {
+      const cmd = this.branchField(c, ci, 'command');
+      return Array.isArray(cmd) ? cmd.join('\n') : '';
+    },
+    setBranchCmd(c, ci, text) {
+      this.setBranchField(c, ci, 'command', text.split('\n').map(s => s.trim()).filter(Boolean));
+    },
+    branchListText(c, ci, field) {
+      const v = this.branchField(c, ci, field);
+      return Array.isArray(v) ? v.join('\n') : '';
+    },
+    setBranchList(c, ci, field, text) {
+      const list = text.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!list.length) {
+        // 清空 = 回到默认行为，别留下空数组让校验报错
+        if (this.isLangMap(c[field])) delete c[field][this.curBranch(c, ci)];
+        else delete c[field];
+        if (this.isLangMap(c[field]) && !Object.keys(c[field]).length) delete c[field];
+        return;
+      }
+      this.setBranchField(c, ci, field, list);
+    },
+    // 把唯一分支改名（所有语言 ↔ 仅某语言）：字段在平铺与映射之间转换
+    renameBranch(c, from, to) {
+      for (const field of ['command', 'inputs', 'artifacts', 'runArgs']) {
+        const v = c[field];
+        if (v === undefined) continue;
+        if (this.isLangMap(v)) {
+          if (!(from in v)) continue;
+          const val = v[from];
+          delete v[from];
+          if (to === '*' && !Object.keys(v).length) c[field] = val;   // 回到平铺
+          else v[to] = val;
+        } else if (to !== '*') {
+          c[field] = { [to]: v };
+        }
+      }
+    },
+    addBranch(c, ci, lang) {
+      const cur = this.curBranch(c, ci);
+      for (const field of ['command', 'inputs', 'artifacts', 'runArgs']) {
+        const v = c[field];
+        if (v === undefined) continue;
+        if (!this.isLangMap(v)) {
+          // 平铺的字段本来就对所有语言生效，保持共享；只有 command 必须分支化，
+          // 否则「加一门语言」就没有意义了。
+          if (field !== 'command') continue;
+          c[field] = cur === '*' ? { '*': v } : { [cur]: v };
+        }
+        if (c[field][lang] !== undefined) continue;   // 已配过这门语言，别覆盖
+        const base = c[field][cur] !== undefined ? c[field][cur] : c[field]['*'];
+        if (base === undefined) continue;             // 没有可继承的值就不建空分支
+        c[field][lang] = JSON.parse(JSON.stringify(base));
+      }
+      this.activeBranches[ci] = lang;
+    },
+    removeBranch(c, ci, branch) {
+      if (this.branchesOf(c).length <= 1) return;
+      for (const field of ['command', 'inputs', 'artifacts', 'runArgs']) {
+        if (this.isLangMap(c[field])) delete c[field][branch];
+      }
+      // 只剩一个 '*' 分支时收回平铺形态，YAML 更好读
+      for (const field of ['command', 'inputs', 'artifacts', 'runArgs']) {
+        const v = c[field];
+        if (this.isLangMap(v) && Object.keys(v).length === 1 && v['*'] !== undefined) c[field] = v['*'];
+      }
+      this.activeBranches[ci] = this.branchesOf(c)[0];
+    },
+    // 与服务端 resolveCompileStep 的判定一致：该语言能否解析出命令与输入
+    resolvesFor(step, langName) {
+      if (!step) return false;
+      const pick = (v) => {
+        if (!this.isLangMap(v)) return v;
+        return langName in v ? v[langName] : v['*'];
+      };
+      const cmd = pick(step.command);
+      if (cmd === undefined || cmd === null) return false;
+      if (cmd === 'auto') return true;
+      return !(this.isLangMap(step.inputs) && pick(step.inputs) === undefined);
+    },
+    // ---- 主代码槽按语言命名 ----
+    defaultSourceName(langName) {
+      const row = this.langs.find(l => l.name === langName);
+      return (row && row.defaultSourceName) || '按语言默认';
+    },
+    toggleSlotLangNames(f) {
+      if (this.isLangMap(f.name)) {
+        const first = Object.values(f.name).find(v => typeof v === 'string' && v);
+        f.name = first || '';
+      } else {
+        const cur = typeof f.name === 'string' ? f.name : '';
+        const map = {};
+        for (const l of this.langNames) map[l] = cur;
+        f.name = map;
+      }
+    },
+    setSlotLangName(f, langName, value) {
+      if (!this.isLangMap(f.name)) return;
+      f.name = { ...f.name, [langName]: value };
+    },
     // ---- run ----
     stepLabel(kind) { return { exec: '运行', check: '裁决', pipeGroup: '管道组' }[kind] || kind; },
     defaultExecTarget(index = 0, fallback = 'main') {
@@ -1261,6 +1496,95 @@ export default {
 .cmd-input {
   width: 100%;
   font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* 语言分支 */
+.branch-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.branch-chip {
+  cursor: pointer;
+}
+
+.branch-pick {
+  width: 130px;
+}
+
+.branch-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #909399;
+}
+
+.branch-hint .el-icon {
+  margin-top: 3px;
+  color: #409eff;
+}
+
+.adv-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #409eff;
+  cursor: pointer;
+  user-select: none;
+}
+
+.adv-body {
+  padding-left: 4px;
+  border-left: 2px solid #ebeef5;
+}
+
+.lang-support {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.lang-support-miss {
+  color: #e6a23c;
+}
+
+.by-lang-flag {
+  font-size: 12px;
+  color: #409eff;
+}
+
+.lang-name-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
+.lang-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lang-name-tag {
+  flex: 0 0 68px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.mr4 {
+  margin-right: 4px;
 }
 
 .sub-label code {

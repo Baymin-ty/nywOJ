@@ -4,7 +4,7 @@
 
 const { getFile } = require('../../file');
 const sandboxClient = require('../judge/sandbox');
-const { DEFAULT_ENV, COMPILE_LIMITS } = require('../judge/languages');
+const { DEFAULT_ENV, COMPILE_LIMITS, GCC_GUARD } = require('../judge/languages');
 
 const MAX_CASES = 50;
 const MAX_GENERATED_CASE_BYTES = 16 * 1024 * 1024;
@@ -50,7 +50,7 @@ const compileSandboxCpp = async (source, sourceName, outputName, extraFiles = {}
     if (name && content != null && !inputFiles[name]) inputFiles[name] = { content: String(content) };
   }
   const result = await sandboxClient.runOne({
-    command: ['/usr/bin/g++-9', '-O2', '-std=c++14', '-DONLINE_JUDGE', fileName, '-o', outputName],
+    command: ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, fileName, '-o', outputName],
     env: DEFAULT_ENV,
     stdio: sandboxStdFiles('', 1024 * 1024, 1024 * 1024),
     ...COMPILE_LIMITS,
@@ -79,7 +79,7 @@ const compileSandboxCppSyntax = async (source, sourceName, extraFiles = {}) => {
     if (name && content != null && !inputFiles[name]) inputFiles[name] = { content: String(content) };
   }
   const result = await sandboxClient.runOne({
-    command: ['/usr/bin/g++-9', '-O2', '-std=c++14', '-DONLINE_JUDGE', '-c', fileName, '-o', 'asset-check.o'],
+    command: ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, '-c', fileName, '-o', 'asset-check.o'],
     env: DEFAULT_ENV,
     stdio: sandboxStdFiles('', 1024 * 1024, 1024 * 1024),
     ...COMPILE_LIMITS,

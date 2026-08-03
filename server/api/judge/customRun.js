@@ -11,7 +11,7 @@
 const async = require('async');
 const db = require('../../db');
 const { handler, fail, ok } = require('../../db/util');
-const { getLanguage, stdioFiles, COMPILE_LIMITS, DEFAULT_ENV } = require('./languages');
+const { getLanguage, stdioFiles, compileStdioFiles, COMPILE_LIMITS, GCC_GUARD, DEFAULT_ENV } = require('./languages');
 const { problemAuth, getProblemLang } = require('../problem/core');
 const { isAnswerType } = require('../../db/format');
 const sandboxClient = require('./sandbox');
@@ -32,7 +32,7 @@ const compile = (code, lang) =>
   runSandbox({
     command: lang.compileArgs,
     env: lang.compileEnv || DEFAULT_ENV,
-    stdio: stdioFiles(),
+    stdio: compileStdioFiles(),
     ...COMPILE_LIMITS,
     inputFiles: { [lang.sourceFile]: { content: code } },
     outputFiles: ['stdout', 'stderr'],

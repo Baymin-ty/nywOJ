@@ -40,7 +40,11 @@ RUN if [ "$USE_CN_MIRRORS" = "1" ]; then \
     fi \
  && ln -sf /usr/bin/g++ /usr/bin/g++-9 \
  && ln -sf /usr/bin/gcc /usr/bin/gcc-9 \
- && test -x /usr/bin/python3
+ && test -x /usr/bin/g++ && test -x /usr/bin/gcc && test -x /usr/bin/python3
+# 上面两条 g++-9 / gcc-9 软链只为兼容数据库里存量的 judgeProfile（命令写死了
+# /usr/bin/g++-9，见 server/api/problem/judgeProfile.js 的 COMPILER_ALLOW）。
+# 镜像里的实际编译器是 Debian 12 的 GCC 12，OJ 代码一律调用不带版本号的 g++ / gcc。
+# 删这两条软链会让老题的自定义编译命令直接判 Judgement Failed。
 COPY --from=builder /src/target/release/sandbox-web /usr/local/bin/sandbox-web
 COPY --from=builder /src/target/release/examples/cli /usr/local/bin/sandbox-cli
 COPY frontend /app/frontend

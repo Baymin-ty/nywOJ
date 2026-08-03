@@ -1,6 +1,6 @@
 <template>
   <el-row class="problem-view-page">
-    <el-col :xs="24" :sm="24" :md="17">
+    <el-col class="problem-main-col" :xs="24" :sm="24" :md="17">
       <el-card class="box-card" shadow="hover">
         <template #header>
           <div class="card-header" style="height: 35px;">
@@ -13,7 +13,7 @@
           </div>
         </template>
         <div v-if="isSubmit && isMultiSubmit" class="multi-submit">
-          <div style="margin: 10px;">
+          <div class="submit-language">
             选择语言：
             <el-select v-model="submitLang" placeholder="选择语言" style="width: 160px;">
               <el-option v-for="l in this.langList" :key="l.id" :label="l.des" :value="l.id" />
@@ -51,7 +51,7 @@
           </div>
         </div>
         <div v-if="isSubmit && !isAnswerProblem && !isMultiSubmit">
-          <div style="margin: 10px;">
+          <div class="submit-language">
             选择语言：
             <el-select v-model="submitLang" placeholder="选择语言" style="width: 160px;">
               <el-option v-for="l in this.langList" :key="l.id" :label="l.des" :value="l.id" />
@@ -146,32 +146,32 @@
         <ProblemStatement v-if="!isSubmit" :description="problemInfo.description" :samples="samples" />
       </el-card>
     </el-col>
-    <el-col :xs="24" :sm="24" :md="7">
+    <el-col class="problem-side-col" :xs="24" :sm="24" :md="7">
       <el-card class="box-card" shadow="hover">
         <template #header>
           <div class="card-header">
-            <div class="stat-item clickable"
+            <button type="button" class="stat-item clickable"
               @click="this.$router.push({ path: '/submission', query: { pid: pid, res: 4, queryAll: true } })">
               <div class="stat-number">{{ problemInfo.acCnt }}</div>
               <div class="stat-label">通过</div>
-            </div>
+            </button>
             <div class="stat-divider"></div>
-            <div class="stat-item clickable"
+            <button type="button" class="stat-item clickable"
               @click="this.$router.push({ path: '/submission', query: { pid: pid, queryAll: true } })">
               <div class="stat-number">{{ problemInfo.submitCnt }}</div>
               <div class="stat-label">提交</div>
-            </div>
+            </button>
           </div>
         </template>
         <el-descriptions direction="vertical" :column="1" border>
           <el-descriptions-item v-if="!isAnswerProblem" label="时间限制"> {{ problemInfo.timeLimit }} ms</el-descriptions-item>
           <el-descriptions-item v-if="!isAnswerProblem" label="空间限制"> {{ problemInfo.memoryLimit }} MB</el-descriptions-item>
           <el-descriptions-item label="评测方式">
-            <el-popover placement="top" :width="300" trigger="hover">
+            <el-popover placement="top" :width="300" trigger="click">
               <template #reference>
-                <span class="judge-method">{{ summary.label }}<el-icon class="judge-info">
+                <button type="button" class="judge-method" aria-label="查看评测方式说明">{{ summary.label }}<el-icon class="judge-info">
                     <InfoFilled />
-                  </el-icon></span>
+                  </el-icon></button>
               </template>
               <div class="judge-pop">
                 <div class="judge-pop-title">{{ summary.label }}</div>
@@ -180,6 +180,9 @@
                   需提交：<span v-for="(f, i) in summary.submit" :key="i">{{ f.label }}<span v-if="f.name"
                       class="judge-pop-file">（{{ f.name }}）</span><span
                       v-if="i < summary.submit.length - 1">、</span></span>
+                </div>
+                <div v-if="summary.languages && summary.languages.length" class="judge-pop-row">
+                  可用语言：{{ summary.languages.join('、') }}
                 </div>
                 <div v-if="judgeNote" class="judge-pop-note">{{ judgeNote }}</div>
               </div>
@@ -193,10 +196,12 @@
             </el-button>
           </el-descriptions-item>
           <el-descriptions-item label="题目标签">
-            <el-tag type="info" v-for="tag in problemInfo.tags" :key="tag" :color="getTagColor(tag)"
-              @click="this.$router.push({ path: '/problem', query: { tags: JSON.stringify([tag]) } })">
-              <span class="tag-text">{{ tag }} </span>
-            </el-tag>
+            <router-link v-for="tag in problemInfo.tags" :key="tag" class="tag-link"
+              :to="{ path: '/problem', query: { tags: JSON.stringify([tag]) } }">
+              <el-tag type="info" :color="getTagColor(tag)">
+                <span class="tag-text">{{ tag }} </span>
+              </el-tag>
+            </router-link>
           </el-descriptions-item>
           <el-descriptions-item label="难度评级">
             <el-button size="small" :color="levels[problemInfo.level]?.color ?? '#BFBFBF'" :dark="true"
@@ -397,9 +402,13 @@ export default {
           // Answer-submission problems don't use languages at all; skip the
           // language picker setup and preference warning.
           if (!this.isAnswerProblem) {
+            // judgeLang = 题目允许语言 ∩ 评测流程真正配了编译命令的语言
+            // （grader/manager 题可能只支持部分语言），老接口没有它时退回 lang。
+            const allowed = this.problemInfo.judgeLang == null
+              ? this.problemInfo.lang : this.problemInfo.judgeLang;
             for (let l in this.$store.state.langList) {
               let lid = this.$store.state.langList[l].id;
-              if ((1 << lid) & this.problemInfo.lang) {
+              if ((1 << lid) & allowed) {
                 this.langList.push(this.$store.state.langList[l]);
                 if (!this.submitLang)
                   this.submitLang = lid;
@@ -672,6 +681,11 @@ export default {
 .stat-item {
   text-align: center;
   flex: 1;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 0;
 }
 
 .clickable {
@@ -713,6 +727,11 @@ export default {
   margin-right: 5px;
 }
 
+.tag-link {
+  display: inline-flex;
+  text-decoration: none;
+}
+
 .tag-text {
   color: white;
   font-weight: 600;
@@ -728,9 +747,13 @@ export default {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  padding: 0;
   font-weight: 600;
+  font: inherit;
   color: #303133;
-  cursor: help;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
 }
 
 .judge-info {
@@ -915,6 +938,21 @@ export default {
     justify-content: flex-start;
   }
 
+  .problem-side-col {
+    order: -1;
+  }
+
+  .submit-language {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 8px 0;
+  }
+
+  .submit-language .el-select {
+    width: 100% !important;
+  }
+
   .title {
     font-size: 20px;
     line-height: 1.35;
@@ -954,6 +992,10 @@ export default {
   .answer-submit :deep(.el-upload-dragger),
   .multi-submit :deep(.el-upload-dragger) {
     max-width: 100%;
+  }
+
+  .problem-actions .el-button {
+    flex: 1 1 calc(50% - 4px);
   }
 
 }

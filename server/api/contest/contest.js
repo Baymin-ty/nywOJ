@@ -3,8 +3,8 @@ const { handler, fail, ok, paginate } = require('../../db/util');
 const { requirePermission } = require('../../auth/middleware');
 const { Format, briefFormat, kbFormat } = require('../../static');
 const { judgeRes, formatSubmissionRow, formatCaseRow, cstatus } = require('../../db/format');
-const { pushSidIntoQueue, streamSubmission } = require('../judge/core');
-const { getProblemLang, problemAuth, loadProblemSamples } = require('../problem/core');
+const { pushSidIntoQueue, streamSubmission, languageRejection } = require('../judge/core');
+const { getProblemLangInfo, problemAuth, loadProblemSamples } = require('../problem/core');
 const { readJudgeLogEntries } = require('../judge/log');
 const { summarizeProfileFlow: summarizeJudgeProfile } = require('../problem/judgeProfile');
 const { ensureContestV2Schema } = require('./schema');
@@ -349,7 +349,7 @@ exports.getProblemInfo = handler(async (req, res) => {
   if (!problem) return fail(res, '无此题目');
 
   if (v.caps.manage) problem.pid = pinfo.pid;
-  problem.lang = (await getProblemLang(pinfo.pid)) & v.contest.lang;
+  problem.lang = (await getProblemLangInfo(pinfo.pid)).mask & v.contest.lang;
   problem.samples = await loadProblemSamples(pinfo.pid);
   problem.type = ptype[problem.type];
   problem.time = briefFormat(problem.time);
@@ -439,9 +439,12 @@ exports.submit = handler(async (req, res) => {
 
   const pinfo = await getProblemByIdx(cid, idx);
   if (!pinfo) return fail(res, '无此题目');
-  let alang = await getProblemLang(pinfo.pid);
-  alang &= contest.lang;
-  if (!((1 << lang) & alang)) return fail(res, '非法语言');
+  // 题目允许语言 ∩ 比赛允许语言 ∩ 评测流程能编译的语言
+  const langInfo = await getProblemLangInfo(pinfo.pid);
+  const langRow = await db.one('SELECT name FROM languages WHERE id=?', [lang]);
+  const langErr = languageRejection(
+    { ...langInfo, mask: langInfo.mask & contest.lang }, lang, langRow && langRow.name);
+  if (langErr) return fail(res, langErr);
   if (req.body.id !== pinfo.id) {
     return res.status(202).send({ refresh: true, message: '题目列表已更新，请重新查看题目列表提交' });
   }
@@ -558,8 +561,9 @@ exports.getLastSubmissionList = handler(async (req, res) => {
 // getSubmissionInfo handler and the SSE streamSubmissionInfo bridge.
 const loadContestSubmissionInfo = async (req, sid) => {
   const row = await db.one(
-    'SELECT s.sid,s.uid,s.cid,s.pid,s.judgeResult,s.judgeScope,s.time,s.memory,s.score,s.code,s.codeLength,s.submitTime,s.compileResult,s.caseResult,s.machine,s.lang,u.name,p.title,p.judgeProfile AS problemJudgeProfile ' +
-    'FROM submission s INNER JOIN userInfo u ON u.uid = s.uid INNER JOIN problem p ON p.pid=s.pid WHERE sid=?',
+    'SELECT s.sid,s.uid,s.cid,s.pid,s.judgeResult,s.judgeScope,s.time,s.memory,s.score,s.code,s.codeLength,s.submitTime,s.compileResult,s.caseResult,s.machine,s.lang,l.name AS langName,u.name,p.title,p.judgeProfile AS problemJudgeProfile ' +
+    'FROM submission s INNER JOIN userInfo u ON u.uid = s.uid INNER JOIN problem p ON p.pid=s.pid ' +
+    'LEFT JOIN languages l ON l.id=s.lang WHERE sid=?',
     [sid]
   );
   if (!row) return { status: 202, message: 'error' };
@@ -571,7 +575,7 @@ const loadContestSubmissionInfo = async (req, sid) => {
 
   row.canRejudge = caps.canRejudge;
   if (!caps.canViewSubmissionOf(row.uid)) return { status: 403 };
-  row.judgeProfileSummary = summarizeJudgeProfile(row.problemJudgeProfile);
+  row.judgeProfileSummary = summarizeJudgeProfile(row.problemJudgeProfile, row.langName);
   delete row.problemJudgeProfile;
 
   row.caseResult = row.caseResult ? JSON.parse(row.caseResult) : null;

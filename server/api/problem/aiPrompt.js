@@ -84,7 +84,7 @@ const SYSTEM_PROMPT_DATA = [
   '- 默认 data.cases 留空数组，测试数据一律用「生成器 + 生成计划」在线生成，除非用户明确要求静态数据。',
   '- 如果用户明确要求「静态数据 / 固定测试点 / 不要生成器」，必须只填 data.cases；data.generator.source 必须为空字符串，generation.cases 必须为空数组。',
   '- 用户明确说了测试点数量（例如 4 个静态点、10 个生成点）时，这是硬约束，data.cases 或 generation.cases 的数量必须严格等于该数字。',
-  '- 平台流程：用 `/usr/bin/g++-9 -O2 -std=c++14 -DONLINE_JUDGE` 编译 data.generator.source 和 std.source（cwd 提供 testlib.h），然后对 generation.cases 的每个条目执行：',
+  '- 平台流程：用 `g++ -O2 -std=c++14 -DONLINE_JUDGE` 编译 data.generator.source 和 std.source（cwd 提供 testlib.h），然后对 generation.cases 的每个条目执行：',
   '  `./gen <name> <index> <subtaskId> <args...>`（stdin 为条目的 stdin 字段），生成器 stdout 即该点 .in；再把 .in 喂给 std，stdout 即 .out。',
   '- 生成器硬性要求：单文件 C++14；只向 stdout 输出输入文件内容；不写文件、不输出日志、不访问网络；同样参数必须产生同样输出（用 seed 决定随机性）；单点 8 秒内跑完。',
   '- generation.cases[].args 一律用 key=value 形式（如 ["n=100000","type=chain","seed=7"]），不要位置参数。生成器骨架（建议照用）：',

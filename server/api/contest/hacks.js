@@ -6,7 +6,7 @@ const { handler, fail, ok, paginate } = require('../../db/util');
 const { Format } = require('../../static');
 const { getFile } = require('../../file');
 const sandboxClient = require('../judge/sandbox');
-const { getLanguage, stdioFiles, COMPILE_LIMITS, DEFAULT_ENV } = require('../judge/languages');
+const { getLanguage, stdioFiles, compileStdioFiles, COMPILE_LIMITS, GCC_GUARD, DEFAULT_ENV } = require('../judge/languages');
 const { summarizeProfileFlow } = require('../problem/judgeProfile');
 const { getIdxByPid } = require('./store');
 const { loadView } = require('./policy');
@@ -43,9 +43,9 @@ const compileCpp = async (sourceName, source, withTestlib) => {
   }
   const bin = sourceName.replace(/\.cpp$/, '');
   const r = await runSandbox({
-    command: ['/usr/bin/g++-9', '-O2', '-std=c++14', '-DONLINE_JUDGE', sourceName, '-o', bin],
+    command: ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, sourceName, '-o', bin],
     env: ['PATH=/usr/bin:/bin'],
-    stdio: stdioFiles(),
+    stdio: compileStdioFiles(),
     ...COMPILE_LIMITS,
     inputFiles,
     outputFiles: ['stdout', 'stderr'],
@@ -153,7 +153,7 @@ const judgeHack = async (hackId) => {
     const tc = await runSandbox({
       command: lang.compileArgs,
       env: lang.compileEnv || DEFAULT_ENV,
-      stdio: stdioFiles(),
+      stdio: compileStdioFiles(),
       ...COMPILE_LIMITS,
       inputFiles: { [lang.sourceFile]: { content: target.code } },
       outputFiles: ['stdout', 'stderr'],

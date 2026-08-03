@@ -23,25 +23,47 @@ const COMPILE_LIMITS = {
   },
 };
 
+// 编译期诊断输出上限。运行期用 64MB（选手程序的正常输出），但编译诊断 256KB
+// 足够放下 3 条错误 + 模板展开；超过就是「编译炸弹」——比如几万条模板实例化
+// 错误或 #warning 循环，目的就是撑爆日志和数据库。沙箱超过 max 会截断并把
+// status 置为 Output Limit Exceeded，编译步骤据此判为 CE。
+const COMPILE_OUTPUT_MAX = 256 * 1024;
+
+// 存进 submission.compileResult 的编译信息上限（前端只是展示，用不着更多）。
+const COMPILE_RESULT_MAX = 32 * 1024;
+
 const DEFAULT_ENV = ['PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', 'HOME=/tmp'];
 
-const stdioFiles = (stdin = { content: '' }) => [
+const stdioFiles = (stdin = { content: '' }, max = 64 * 1024 * 1024) => [
   stdin,
-  { name: 'stdout', max: 64 * 1024 * 1024 },
-  { name: 'stderr', max: 64 * 1024 * 1024 },
+  { name: 'stdout', max },
+  { name: 'stderr', max },
 ];
+
+// 编译步骤专用 stdio：无 stdin，诊断输出按 COMPILE_OUTPUT_MAX 截断。
+const compileStdioFiles = () => stdioFiles({ content: '' }, COMPILE_OUTPUT_MAX);
+
+// gcc/g++ 抗滥用参数：最多报 3 条错误就停。默认是不限条数，一个坏模板/坏 include
+// 能刷出几万条诊断，配合 COMPILE_OUTPUT_MAX 把「编译炸弹」挡在日志和 DB 之外。
+// 没有加 -ftemplate-depth / -fconstexpr-depth：递归展开本来就被 10s CPU + 512MB
+// 内存限死，压低深度反而会误伤正常的模板元编程。
+const GCC_GUARD = ['-fmax-errors=3'];
 
 const LANGUAGES = {
   'C': {
     sourceFile: 'main.c',
     binary: 'main',
-    compileArgs: ['gcc', '-O2', '-std=c11', '-DONLINE_JUDGE', 'main.c', '-lm', '-o', 'main'],
+    // C 没有模板/constexpr 展开，只需要错误条数上限
+    compileArgs: ['gcc', '-O2', '-std=c11', '-DONLINE_JUDGE', '-fmax-errors=3', 'main.c', '-lm', '-o', 'main'],
     runArgs: ['main'],
   },
   'C++': {
     sourceFile: 'main.cpp',
     binary: 'main',
-    compileArgs: ['/usr/bin/g++-9', '-O2', '-std=c++14', '-DONLINE_JUDGE', 'main.cpp', '-o', 'main'],
+    // 用不带版本号的 `g++`（沙箱镜像里是 GCC 12）。历史上这里写死 /usr/bin/g++-9，
+    // 镜像靠一条 g++-9 → g++ 的兼容软链兜着；那个软链保留给数据库里存量的
+    // judgeProfile 命令，新代码不再依赖它。
+    compileArgs: ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, 'main.cpp', '-o', 'main'],
     runArgs: ['main'],
   },
   'Python3': {
@@ -78,8 +100,12 @@ const syncLanguages = async (db) => {
 
 module.exports = {
   COMPILE_LIMITS,
+  COMPILE_OUTPUT_MAX,
+  COMPILE_RESULT_MAX,
+  GCC_GUARD,
   DEFAULT_ENV,
   stdioFiles,
+  compileStdioFiles,
   LANGUAGES,
   LANGUAGE_ROWS,
   getLanguage,

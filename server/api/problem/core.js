@@ -472,6 +472,23 @@ const getProblemLang = async (pid) => {
 };
 exports.getProblemLang = getProblemLang;
 
+// Languages a problem really accepts: the setter's `problem.lang` mask narrowed
+// by what its judgeProfile can compile. A grader/manager step may only carry a
+// command for some languages (see judge/compilePlan.js) — submitting anything
+// else could only ever end in a compile error, so the submit paths reject it
+// up-front with `names` in the message.
+const getProblemLangInfo = async (pid) => {
+  const { profileLanguageNames, profileLangMask } = require('../judge/compilePlan');
+  const row = await db.one('SELECT lang, judgeProfile FROM problem WHERE pid=?', [pid]);
+  if (!row) return { mask: 0, profileMask: 0, names: [] };
+  let profile = null;
+  if (row.judgeProfile) { try { profile = JSON.parse(row.judgeProfile); } catch (_) { profile = null; } }
+  if (!profile) return { mask: row.lang, profileMask: null, names: null };
+  const profileMask = profileLangMask(profile);
+  return { mask: row.lang & profileMask, profileMask, names: profileLanguageNames(profile) };
+};
+exports.getProblemLangInfo = getProblemLangInfo;
+
 const updateProblemStat = async (pid) => {
   const stat = await db.query(
     'SELECT score,judgeResult,COUNT(*) as cnt FROM submission WHERE pid=? GROUP BY score,judgeResult ORDER BY score,judgeResult',
@@ -640,6 +657,15 @@ exports.getProblemInfo = handler(async (req, res) => {
   // Drop the raw profile so internal step/command/asset detail isn't leaked.
   const { summarizeJudge } = require('./judgeProfile');
   row.judgeSummary = summarizeJudge(row.typeId, row.judgeProfile);
+  // judgeLang = lang ∩ 评测流程能编译的语言（提交页用它渲染语言下拉，
+  // row.lang 保持原样给题目编辑页）。
+  row.judgeLang = row.lang;
+  if (row.judgeProfile) {
+    try {
+      const { profileLangMask } = require('../judge/compilePlan');
+      row.judgeLang = row.lang & profileLangMask(JSON.parse(row.judgeProfile));
+    } catch (_) { /* 坏 profile 走原始 mask，评测时再报错 */ }
+  }
   delete row.judgeProfile;
   row.tags = JSON.parse(row.tags);
   row.samples = await loadProblemSamples(pid);

@@ -12,10 +12,11 @@ const { Format, kbFormat } = require('../../static');
 const conf = require('../../config.json');
 const { getFile } = require('../../file');
 const storage = require('../../storage');
-const { updateProblemStat, problemAuth, getProblemLang } = require('../problem/core');
+const { updateProblemStat, problemAuth, getProblemLangInfo } = require('../problem/core');
 const { judgeRes, formatSubmissionRow, formatCaseRow, isAnswerType } = require('../../db/format');
 const { readJudgeLogEntries } = require('./log');
 const { getLanguage, syncLanguages } = require('./languages');
+const { primarySourceName } = require('./compilePlan');
 const judgeClients = require('./clientRegistry');
 const { submissionEvents, notifySubmissionProgress } = require('./events');
 
@@ -308,6 +309,22 @@ exports.clientHeartbeat = handler(async (req, res) => {
   return ok(res, { message: 'ok' });
 });
 
+// Language admission = the setter's allowed-language mask ∩ what the judge
+// profile can compile (getProblemLangInfo). When a profile only carries compile
+// commands for some languages, say so instead of letting the contestant wait for
+// an inevitable compile error. → error message | null when the language is fine.
+const languageRejection = (langInfo, langId, langName) => {
+  if (!langInfo) return '非法语言';
+  if (langInfo.names && !langInfo.names.includes(langName)) {
+    return langInfo.names.length
+      ? `本题的评测流程未配置 ${langName} 的编译命令，可用语言：${langInfo.names.join('、')}`
+      : '本题的评测流程还没有可用的编译命令，暂时无法提交';
+  }
+  if (!((1 << langId) & langInfo.mask)) return '非法语言';
+  return null;
+};
+exports.languageRejection = languageRejection;
+
 exports.submit = handler(async (req, res) => {
   await ensureSubmissionSchema();
   const { code, pid, lang } = req.body;
@@ -322,8 +339,9 @@ exports.submit = handler(async (req, res) => {
   const langRow = await db.one('SELECT name FROM languages WHERE id=?', [langId]);
   if (!langRow || !getLanguage(langRow.name)) return fail(res, '非法语言');
 
-  const alang = await getProblemLang(pid);
-  if (!((1 << langId) & alang)) return fail(res, '非法语言');
+  const langInfo = await getProblemLangInfo(pid);
+  const langErr = languageRejection(langInfo, langId, langRow.name);
+  if (langErr) return fail(res, langErr);
 
   const isPublic = await problemPublicOf(pid);
   const r = await db.query(
@@ -363,7 +381,8 @@ exports.submitMulti = handler(async (req, res) => {
   if (!Number.isSafeInteger(langId) || langId <= 0) return fail(res, '非法语言');
   const langRow = await db.one('SELECT name FROM languages WHERE id=?', [langId]);
   if (!langRow || !getLanguage(langRow.name)) return fail(res, '非法语言');
-  if (!((1 << langId) & (await getProblemLang(pid)))) return fail(res, '非法语言');
+  const langErr = languageRejection(await getProblemLangInfo(pid), langId, langRow.name);
+  if (langErr) return fail(res, langErr);
 
   const HARD_MAX = 1024 * 100;
   const collected = [];
@@ -524,7 +543,7 @@ const loadSubmissionInfo = async (req, sid) => {
   row.canDelete = row.canSetPublic;
   row.canDownload = true;
   row.sourceFiles = await loadSubmissionSourceFiles(row);
-  row.judgeProfileSummary = summarizeJudgeProfile(row.problemJudgeProfile);
+  row.judgeProfileSummary = summarizeJudgeProfile(row.problemJudgeProfile, row.langName);
   delete row.problemJudgeProfile;
 
   row.caseResult = row.caseResult ? JSON.parse(row.caseResult) : null;
@@ -919,9 +938,11 @@ const loadSubmissionSourceFiles = async (row) => {
     ? profile.submit.files.filter((f) => f && (f.kind === 'source' || f.kind === 'file'))
     : [];
   const primarySlot = slots.find((f) => f.kind === 'source') || {};
-  const slotByName = new Map(slots.filter((f) => f.name).map((f) => [f.name, f]));
+  const slotByName = new Map(slots.filter((f) => typeof f.name === 'string' && f.name).map((f) => [f.name, f]));
   const files = [{
-    name: primarySlot.name || langSourceFileName(row.langName, row.sid),
+    // 主文件名可能按语言配置（{"C++":"solution.h", …}），按本次提交的语言解析
+    name: (profile && row.langName ? primarySourceName(profile, row.langName) : null)
+      || langSourceFileName(row.langName, row.sid),
     label: primarySlot.label || '主文件',
     kind: primarySlot.kind || 'source',
     lang: row.lang,
@@ -1044,8 +1065,10 @@ exports.downloadSubmissionFile = handler(async (req, res) => {
     }
   }
 
+  // 主文件名跟提交详情页一致：题目按语言配了名字就用它（solution.h / solution.py）
+  const primary = (visible.data && visible.data.sourceFiles || []).find((f) => f.primary);
   const lang = getLanguage(sub.langName);
-  const mainName = (lang && lang.sourceFile) || `submission-${sid}.txt`;
+  const mainName = (primary && primary.name) || (lang && lang.sourceFile) || `submission-${sid}.txt`;
   const files = [{ filename: mainName, content: sub.code || '' }];
   const extra = await db.query('SELECT fileKey,content FROM submissionFile WHERE sid=? ORDER BY id', [sid]);
   for (const f of extra) {

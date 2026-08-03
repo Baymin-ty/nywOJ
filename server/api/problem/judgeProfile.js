@@ -19,8 +19,16 @@ const { getFile, setFile } = require('../../file');
 const storage = require('../../storage');
 const { recordEvent } = require('../../static');
 const { problemAuth } = require('./core');
+const { LANGUAGE_ROWS, GCC_GUARD } = require('../judge/languages');
+const {
+  PRIMARY_INPUT, ANY_LANG, isLangMap,
+  primarySourceName, slotDisplayName, resolveCompileStep,
+  profileLanguageNames, restrictsLanguages,
+} = require('../judge/compilePlan');
 
 const PROFILE_VERSION = 1;
+
+const LANG_NAMES = LANGUAGE_ROWS.map((row) => row.name);
 
 // ---- limits / allowlists ----
 const MAX_SUBMIT_FILES = 6;
@@ -33,6 +41,9 @@ const HARD_MEM_MB = 512;
 
 // argv[0] basenames the setter may invoke as a compile command. `auto` (the
 // language default) bypasses this. Mirrors what's installed in the sandbox.
+// g++-9 / gcc-9 是历史名字：沙箱镜像里它们只是指向 g++ / gcc(GCC 12) 的兼容软链。
+// 新配置一律用 g++ / gcc，但白名单必须继续放行带版本号的写法——数据库里存量
+// judgeProfile 的命令还是 /usr/bin/g++-9，去掉就会让老题保存不了。
 const COMPILER_ALLOW = new Set(['g++-9', 'gcc-9', 'g++', 'gcc', 'python3', 'pylint']);
 
 const NAME_RE = /^[A-Za-z0-9._-]{1,64}$/;   // asset / sandbox filenames
@@ -83,24 +94,35 @@ const assetAbs = (pid, name) =>
 // ============================================================================
 // Presets — starter profiles. Model (per setter feedback):
 //   · submit file = { name(filename, blank ⇒ named by chosen language), label,
-//     kind, maxKB }. First source slot is the primary (mirrors submission.code/lang).
-//   · compile step = { id(产物/可执行名), command:'auto'|argv, inputs:[文件名…] }.
-//     inputs 引用 submit 文件名或资产名（content 按名拷入沙箱）。command:'auto' =
-//     编译选手主代码（按其语言）；argv = 固定命令（grader/interactor，产物 -o <id>）。
+//     kind, maxKB }. First source slot is the primary (mirrors submission.code/lang);
+//     its name may also be a by-language map ({"C++":"solution.h", …}).
+//   · compile step = { id(产物/可执行名), command:'auto'|argv|按语言映射,
+//     inputs:[文件名…]，可选 artifacts/runArgs }。inputs 引用 submit 文件名、资产名或
+//     `submit.main`（选手主代码，文件名随语言）。command:'auto' = 按选手语言编译主代码；
+//     argv = 固定命令（grader/interactor，产物用 `-o {output}`）。
 //   · run exec/check/pipeGroup 通过 exec=<compile id> 引用产物。
 // ============================================================================
 const sourceSlot = (name = '', label = '你的代码', maxKB = 100) => {
   const slot = { label, kind: 'source', maxKB };
-  if (name) slot.name = name; // blank ⇒ 按所选语言默认命名
+  if (name) slot.name = name; // blank ⇒ 按所选语言默认命名；对象 ⇒ 按语言命名
   return slot;
 };
 
 // 编译选手主代码（按其语言），产物名 = id。
 const autoCompile = (id = 'main') => ({ id, command: 'auto', inputs: [] });
 
-// 固定 C++ 编译：把 inputs 里的文件编译成 id。
+// 固定 C++ 编译（与选手语言无关，如 checker/interactor/manager）：把 inputs 编译成 id。
+// GCC_GUARD 限制诊断条数与模板展开深度，避免编译炸弹（另见 languages.js）。
 const cppCompile = (id, inputs, extraArgs = []) => ({
-  id, command: ['/usr/bin/g++-9', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...extraArgs], inputs,
+  id, command: ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, ...extraArgs], inputs,
+});
+
+// 需要和选手代码一起编译的固定命令：只对 C++ 选手可用，别的语言由出题人在设计器里
+// 补 `command["Python3"]` 等分支后才会开放提交。
+const cppWithSubmission = (id, inputs, extraArgs = []) => ({
+  id,
+  command: { 'C++': ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, ...extraArgs] },
+  inputs: { 'C++': inputs },
 });
 
 const execStep = (id, exec) => ({
@@ -151,12 +173,16 @@ const PRESETS = {
 
   function: () => ({
     version: PROFILE_VERSION, preset: 'function',
-    submit: { mode: 'code', files: [sourceSlot('solution.h', '你的实现')] },
+    // 选手文件按语言命名（grader 用 #include "solution.h" / import solution 找它），
+    // 编译命令也按语言分支：起始只给 C++，加语言时在设计器里补一条分支即可。
+    submit: { mode: 'code', files: [sourceSlot({ 'C++': 'solution.h' }, '你的实现')] },
     assets: [
       { name: 'grader.cpp', role: 'grader', lang: 'C++' },
       { name: 'problem.h', role: 'header' },
     ],
-    compile: [cppCompile('prog', ['grader.cpp', 'problem.h', 'solution.h'], ['grader.cpp', '-o', 'prog'])],
+    compile: [cppWithSubmission('prog',
+      ['grader.cpp', 'problem.h', PRIMARY_INPUT],
+      ['grader.cpp', '-o', '{output}'])],
     run: { perCase: [execStep('run', 'prog'), checkStep('default')] },
   }),
 
@@ -188,11 +214,11 @@ const PRESETS = {
 
   communication: () => ({
     version: PROFILE_VERSION, preset: 'communication',
-    submit: { mode: 'code', files: [sourceSlot('sol.cpp')] },
+    submit: { mode: 'code', files: [sourceSlot({ 'C++': 'sol.cpp' })] },
     assets: [{ name: 'manager.cpp', role: 'manager', lang: 'C++' }],
     compile: [
-      cppCompile('solA', ['sol.cpp'], ['-DSIDE_A', 'sol.cpp', '-o', 'solA']),
-      cppCompile('solB', ['sol.cpp'], ['-DSIDE_B', 'sol.cpp', '-o', 'solB']),
+      cppWithSubmission('solA', [PRIMARY_INPUT], ['-DSIDE_A', '{source}', '-o', '{output}']),
+      cppWithSubmission('solB', [PRIMARY_INPUT], ['-DSIDE_B', '{source}', '-o', '{output}']),
       cppCompile('manager', ['manager.cpp'], ['manager.cpp', '-o', 'manager']),
     ],
     run: { perCase: [{
@@ -251,7 +277,7 @@ exports.profileForType = profileForType;
 // M5 profile 体检: is this problem safe to judge under the profile engine?
 // `existingAssets` = names present on disk (from listAssetsOf). Pure so scripts
 // and the endpoint share it. Returns blocking errors + non-blocking warnings.
-const profileHealth = (profile, existingAssets = []) => {
+const profileHealth = (profile, existingAssets = [], langMask = null) => {
   const errors = [];
   const warnings = [];
   if (!profile || typeof profile !== 'object') {
@@ -259,6 +285,18 @@ const profileHealth = (profile, existingAssets = []) => {
   }
   const v = validateProfile(profile);
   if (!v.ok) errors.push(...v.errors);
+
+  // 语言覆盖：编译步骤按语言分支时，题目「允许语言」里没被覆盖的语言提交会被拒绝。
+  const supported = profileLanguageNames(profile);
+  const isCode = ((profile.submit && profile.submit.mode) || 'code') === 'code';
+  if (isCode && !supported.length) errors.push('没有任何语言可用于本题（检查编译步骤的语言分支）');
+  if (isCode && supported.length && langMask != null) {
+    const enabled = LANGUAGE_ROWS.filter((row) => (1 << row.id) & langMask);
+    const blocked = enabled.filter((row) => !supported.includes(row.name)).map((row) => row.name);
+    if (blocked.length) {
+      warnings.push(`题目允许的语言 ${blocked.join('、')} 未配置编译命令，选手选它们会被拒绝提交（当前支持: ${supported.join('、')}）`);
+    }
+  }
 
   // every author-declared asset must exist on disk, else compile/run breaks.
   const have = new Set(existingAssets);
@@ -272,7 +310,7 @@ const profileHealth = (profile, existingAssets = []) => {
       if (!have.has(name)) errors.push(`check 步骤引用的资产 ${name} 不存在`);
     }
   }
-  return { ok: errors.length === 0, errors, warnings };
+  return { ok: errors.length === 0, errors, warnings, languages: supported };
 };
 exports.profileHealth = profileHealth;
 
@@ -293,14 +331,16 @@ const summarizeJudge = (type, profileJson) => {
     const hasPipe = steps.some((s) => s.kind === 'pipeGroup');
     const hasSpj = steps.some((s) => s.kind === 'check' && typeof s.checker === 'string' && s.checker.startsWith('asset:'));
     const submit = ((profile.submit && profile.submit.files) || []).map((f) => ({
-      label: f.label || f.name || '文件', kind: f.kind, name: f.name || null,
+      label: f.label || slotDisplayName(f.name) || '文件', kind: f.kind, name: slotDisplayName(f.name) || null,
     }));
     let compare;
     if (hasPipe) compare = '实时交互评测';
     else if (hasSpj) compare = '自定义校验 (Special Judge)';
     else if (mode === 'answer') compare = '答案文件对比';
     else compare = '文本逐字符对比';
-    return { kind: preset, label: PRESET_LABEL[preset] || '自定义评测', mode, compare, submit };
+    // 编译步骤按语言分支时，告诉选手本题只收哪些语言
+    const languages = (mode === 'code' && restrictsLanguages(profile)) ? profileLanguageNames(profile) : null;
+    return { kind: preset, label: PRESET_LABEL[preset] || '自定义评测', mode, compare, submit, languages };
   }
   const kind = typeToPresetId(type);
   const compare = { 0: '文本逐字符对比', 1: '自定义校验 (Special Judge)', 2: '答案文件对比', 3: '答案文件对比 + 自定义校验' }[Number(type)] || '文本逐字符对比';
@@ -312,18 +352,24 @@ exports.summarizeJudge = summarizeJudge;
 // (compile products → per-case steps → verdict source) without leaking
 // compile commands or asset contents. Shown to anyone who can view the
 // submission — the judge log already exposes the same step ids/pipes.
-const summarizeProfileFlow = (raw) => {
+// `langName` (the submission's language) resolves per-language compile steps so
+// the drawing matches what actually ran.
+const summarizeProfileFlow = (raw, langName = null) => {
   if (!raw) return null;
   try {
     const profile = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (!profile || typeof profile !== 'object') return null;
     const perCase = (profile.run && profile.run.perCase) || [];
     const pipeGroups = perCase.filter((s) => s && s.kind === 'pipeGroup');
-    const compile = (Array.isArray(profile.compile) ? profile.compile : []).map((c) => ({
-      id: c && c.id,
-      auto: !!(c && c.command === 'auto'),
-      inputs: c && Array.isArray(c.inputs) ? c.inputs.slice(0, 8) : [],
-    }));
+    const compile = (Array.isArray(profile.compile) ? profile.compile : []).map((c) => {
+      const plan = resolveCompileStep(c, profile, langName);
+      return {
+        id: c && c.id,
+        auto: plan.kind === 'auto',
+        unsupported: plan.kind === 'unsupported',
+        inputs: plan.kind === 'custom' ? plan.inputs.slice(0, 8) : [],
+      };
+    });
     const steps = perCase.map((s) => {
       if (!s || typeof s !== 'object') return null;
       if (s.kind === 'exec') {
@@ -352,7 +398,8 @@ const summarizeProfileFlow = (raw) => {
       preset: profile.preset || 'custom',
       submitMode: (profile.submit && profile.submit.mode) || 'code',
       submitFiles: ((profile.submit && profile.submit.files) || []).map((f) => ({
-        label: (f && (f.label || f.name)) || '文件', name: (f && f.name) || null, kind: f && f.kind,
+        label: (f && (f.label || slotDisplayName(f.name))) || '文件',
+        name: (f && slotDisplayName(f.name)) || null, kind: f && f.kind,
       })),
       pipeGroupCount: pipeGroups.length,
       interactive: ['interactive', 'communication'].includes(profile.preset) || pipeGroups.length > 0,
@@ -408,6 +455,34 @@ const validateCommand = (cmd, errors, where) => {
   if (!COMPILER_ALLOW.has(base)) errors.push(`${where}: 不允许的编译器 ${cmd[0]}（白名单: ${[...COMPILER_ALLOW].join(', ')}）`);
 };
 
+// A per-language field is either one value for every language, or a map keyed by
+// language name (plus '*' = 其他语言). Keys must be languages the judge knows.
+const validateLangMapKeys = (value, errors, where) => {
+  if (!isLangMap(value)) return;
+  const keys = Object.keys(value);
+  if (!keys.length) { errors.push(`${where}: 按语言配置不能为空`); return; }
+  for (const k of keys) {
+    if (k !== ANY_LANG && !LANG_NAMES.includes(k)) {
+      errors.push(`${where}: 未知语言 ${k}（可用: ${LANG_NAMES.join(', ')}, ${ANY_LANG}）`);
+    }
+  }
+};
+
+const validateStringList = (value, errors, where) => {
+  if (value == null) return;
+  if (!Array.isArray(value) || value.some((v) => typeof v !== 'string' || !v)) {
+    errors.push(`${where}: 必须是非空字符串数组`);
+  }
+};
+
+// Concrete filenames a submit slot can materialize to (a mapped primary slot has
+// one per language). Used to build the "可作为编译输入的文件名" set.
+const slotNames = (name) => {
+  if (typeof name === 'string') return name ? [name] : [];
+  if (isLangMap(name)) return Object.values(name).filter((v) => typeof v === 'string' && v);
+  return [];
+};
+
 const validateProfile = (profile) => {
   const errors = [];
   if (!profile || typeof profile !== 'object') return { ok: false, errors: ['profile 不是对象'] };
@@ -424,7 +499,8 @@ const validateProfile = (profile) => {
   // selected language's default source filename). Every other slot must be
   // named so it can be persisted in submissionFile and referenced by compile.
   const primarySourceIndex = files.findIndex((f) => f && f.kind === 'source');
-  // submit 文件名（可空=按语言）+ 资产名共同构成「可作为编译输入」的文件名集合
+  // submit 文件名（可空=按语言，主槽可按语言映射）+ 资产名共同构成
+  // 「可作为编译输入」的文件名集合
   const inputNames = new Set();
   let sourceCount = 0;
   for (let i = 0; i < files.length; i++) {
@@ -432,12 +508,20 @@ const validateProfile = (profile) => {
     if (!f || typeof f !== 'object') { errors.push(`submit 文件槽 ${i + 1} 非法`); continue; }
     if (!['source', 'file'].includes(f.kind)) errors.push(`submit 文件槽 kind 非法: ${f && f.kind}`);
     if (f.kind === 'source') sourceCount++;
-    if (f.kind === 'file' && !f.name) errors.push(`submit 文件槽 ${i + 1} 是上传文件，必须填写文件名`);
-    if (f.kind === 'source' && i !== primarySourceIndex && !f.name) errors.push(`submit 附加 source 文件槽 ${i + 1} 必须填写文件名`);
-    if (f.name != null && f.name !== '') {
-      if (badName(f.name)) errors.push(`submit 文件名非法: ${f.name}`);
-      else if (inputNames.has(f.name)) errors.push(`submit 文件名重复: ${f.name}`);
-      else inputNames.add(f.name);
+    const mapped = isLangMap(f.name);
+    // 只有主代码槽可以按语言命名——附加槽的文件名是 submissionFile 的主键，必须固定。
+    if (mapped && !(f.kind === 'source' && i === primarySourceIndex)) {
+      errors.push(`submit 文件槽 ${i + 1}: 只有主代码槽的文件名可以按语言配置`);
+    } else if (mapped) {
+      validateLangMapKeys(f.name, errors, `submit 文件槽 ${i + 1} 文件名`);
+    }
+    const concrete = slotNames(f.name);
+    if (f.kind === 'file' && !concrete.length) errors.push(`submit 文件槽 ${i + 1} 是上传文件，必须填写文件名`);
+    if (f.kind === 'source' && i !== primarySourceIndex && !concrete.length) errors.push(`submit 附加 source 文件槽 ${i + 1} 必须填写文件名`);
+    for (const n of concrete) {
+      if (badName(n)) errors.push(`submit 文件名非法: ${n}`);
+      else if (inputNames.has(n) && !mapped) errors.push(`submit 文件名重复: ${n}`);
+      else inputNames.add(n);
     }
     if (f.maxKB != null && (typeof f.maxKB !== 'number' || f.maxKB <= 0 || f.maxKB > 1024)) errors.push(`submit 文件槽 maxKB 非法`);
   }
@@ -450,7 +534,8 @@ const validateProfile = (profile) => {
     inputNames.add(a.name);
   }
 
-  // compile：把 inputs（submit 文件名/资产名）按 command 编译成 id（产物=可执行文件名）
+  // compile：把 inputs（submit 文件名 / `submit.main` / 资产名）按 command 编译成
+  // 产物。每个字段都可以按语言分支，所以逐语言解析后再校验解析结果。
   const compile = Array.isArray(profile.compile) ? profile.compile : [];
   if (compile.length > MAX_COMPILE_STEPS) errors.push(`compile 步骤最多 ${MAX_COMPILE_STEPS}`);
   const compileIds = new Set();
@@ -458,15 +543,38 @@ const validateProfile = (profile) => {
     if (badKey(c && c.id)) { errors.push(`compile.id 非法: ${c && c.id}`); continue; }
     if (compileIds.has(c.id)) errors.push(`compile.id 重复: ${c.id}`);
     compileIds.add(c.id);
-    validateCommand(c.command, errors, `compile[${c.id}]`);
-    if (c.command !== 'auto') {
-      // 固定命令：inputs 的每个文件名必须是已声明的 submit 文件名或资产名
-      const inputs = Array.isArray(c.inputs) ? c.inputs : [];
-      if (!inputs.length) errors.push(`compile[${c.id}].inputs 为空（固定命令需指定输入文件）`);
-      for (const n of inputs) {
-        if (!inputNames.has(n)) errors.push(`compile[${c.id}] 输入文件 ${n} 不在提交文件/资产中`);
-      }
+    const where = `compile[${c.id}]`;
+    for (const [field, value] of [['command', c.command], ['inputs', c.inputs],
+      ['artifacts', c.artifacts], ['runArgs', c.runArgs]]) {
+      validateLangMapKeys(value, errors, `${where}.${field}`);
     }
+    if (!isLangMap(c.inputs)) validateStringList(c.inputs, errors, `${where}.inputs`);
+    else for (const k of Object.keys(c.inputs)) validateStringList(c.inputs[k], errors, `${where}.inputs[${k}]`);
+    if (!isLangMap(c.artifacts)) validateStringList(c.artifacts, errors, `${where}.artifacts`);
+    else for (const k of Object.keys(c.artifacts)) validateStringList(c.artifacts[k], errors, `${where}.artifacts[${k}]`);
+    if (!isLangMap(c.runArgs)) validateStringList(c.runArgs, errors, `${where}.runArgs`);
+    else for (const k of Object.keys(c.runArgs)) validateStringList(c.runArgs[k], errors, `${where}.runArgs[${k}]`);
+
+    let usable = 0;
+    for (const langName of LANG_NAMES) {
+      const plan = resolveCompileStep(c, profile, langName);
+      if (plan.kind === 'unsupported') continue;   // 该语言不支持 → 体检提示，不是错误
+      usable++;
+      if (plan.kind === 'auto') continue;
+      const at = `${where}（${langName}）`;
+      validateCommand(plan.command, errors, at);
+      if (!plan.inputs.length) errors.push(`${at}: inputs 为空（固定命令需指定输入文件）`);
+      // 解析后的文件名必须是资产、已声明的提交文件名，或该语言下选手主代码的文件名
+      const known = new Set([...inputNames, primarySourceName(profile, langName)]);
+      for (const n of plan.inputs) {
+        if (!known.has(n)) errors.push(`${at}: 输入文件 ${n} 不在提交文件/资产中`);
+      }
+      for (const n of plan.artifacts) {
+        if (badName(n)) errors.push(`${at}: 产物文件名非法 ${n}`);
+      }
+      if (!plan.runArgs.length) errors.push(`${at}: 运行命令为空`);
+    }
+    if (!usable) errors.push(`${where}: 没有任何语言可用的编译命令`);
   }
   // 产物即 compile.id；run 步骤通过 exec/exec-成员引用它
   const canExec = (name) => compileIds.has(name);
@@ -567,7 +675,7 @@ exports.listAssetsOf = listAssetsOf;
 exports.getJudgeProfile = handler(async (req, res) => {
   const { pid } = req.body;
   if (!(await problemAuth(req, pid)).manage) return res.status(403).end('403 Forbidden');
-  const row = await db.one('SELECT type, judgeProfile FROM problem WHERE pid=?', [pid]);
+  const row = await db.one('SELECT type, judgeProfile, lang FROM problem WHERE pid=?', [pid]);
   if (!row) return fail(res, '题目不存在');
 
   let profile = null;
@@ -576,7 +684,19 @@ exports.getJudgeProfile = handler(async (req, res) => {
     try { profile = JSON.parse(row.judgeProfile); stored = true; } catch (_) { profile = null; }
   }
   if (!profile) profile = buildPreset(typeToPresetId(row.type));
-  return ok(res, { data: { profile, stored, typeId: row.type, assets: listAssetsOf(pid) } });
+  return ok(res, {
+    data: {
+      profile, stored, typeId: row.type, assets: listAssetsOf(pid),
+      // 设计器要画「本题支持哪些语言」，以及每种语言下选手主文件叫什么
+      langs: LANGUAGE_ROWS.map((r) => ({
+        id: r.id, name: r.name, des: r.des,
+        enabled: !!((1 << r.id) & (row.lang || 0)),
+        supported: profileLanguageNames(profile).includes(r.name),
+        sourceName: primarySourceName(profile, r.name),                 // 当前配置下的实际文件名
+        defaultSourceName: primarySourceName({ submit: { files: [] } }, r.name), // 该语言的默认文件名
+      })),
+    },
+  });
 });
 
 // M5 profile 体检: validate the problem's effective profile + check its assets
@@ -584,14 +704,14 @@ exports.getJudgeProfile = handler(async (req, res) => {
 exports.getJudgeHealth = handler(async (req, res) => {
   const { pid } = req.body;
   if (!(await problemAuth(req, pid)).manage) return res.status(403).end('403 Forbidden');
-  const row = await db.one('SELECT type, judgeProfile FROM problem WHERE pid=?', [pid]);
+  const row = await db.one('SELECT type, judgeProfile, lang FROM problem WHERE pid=?', [pid]);
   if (!row) return fail(res, '题目不存在');
   let profile = null;
   let stored = false;
   if (row.judgeProfile) { try { profile = JSON.parse(row.judgeProfile); stored = true; } catch (_) { profile = null; } }
   if (!profile) profile = profileForType(row.type);
   const assets = listAssetsOf(pid).map((a) => a.name);
-  const health = profileHealth(profile, assets);
+  const health = profileHealth(profile, assets, row.lang);
   return ok(res, { data: { ...health, stored, preset: profile.preset, typeId: row.type } });
 });
 

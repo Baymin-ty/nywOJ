@@ -52,18 +52,26 @@ const compileHash = (step, inputs) => {
   return hashText(JSON.stringify(payload));
 };
 
+// → { sandboxName: cachedFileId } | null. A step can produce several artifacts
+// (an interpreted product carries its sources); entries written before that
+// existed store a single `fileId` named after the step.
 const get = (pid, stepId, hash) => {
   const entry = readCache()[keyOf(pid, stepId)];
   if (!entry || entry.version !== CACHE_VERSION || entry.hash !== hash) return null;
-  return entry.fileId || null;
+  if (entry.files && Object.keys(entry.files).length) return entry.files;
+  return entry.fileId ? { [stepId]: entry.fileId } : null;
 };
 
-const set = (pid, stepId, hash, fileId) => {
+const set = (pid, stepId, hash, files) => {
+  const map = typeof files === 'string' ? { [stepId]: files } : (files || {});
+  const names = Object.keys(map);
+  if (!names.length) return;
   mutate((data) => {
     data[keyOf(pid, stepId)] = {
       version: CACHE_VERSION,
       hash,
-      fileId,
+      files: map,
+      fileId: map[names[0]],   // legacy readers / manual inspection
       ts: new Date().toISOString(),
     };
   });

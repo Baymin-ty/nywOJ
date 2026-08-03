@@ -17,6 +17,7 @@ module.exports = {
     { path: 'test/logic/virtual.test.js', desc: '虚拟参赛 官方榜不变量/合榜/虚拟时钟/封榜/结算' },
     { path: 'test/logic/resolver.test.js', desc: '滚榜 sealed+pendingCells 推导终榜一致性' },
     { path: 'test/logic/problem_archive.test.js', desc: '完整题目包 v2 字段 / 数据 / SPJ 资产往返断言' },
+    { path: 'test/logic/compile_plan.test.js', desc: '多语言编译配置 按语言解析/占位符/校验/体检' },
   ],
   e2e: [
     { path: 'test/e2e/judge_types.js', desc: '判题六题型真 worker + 活沙箱', needs: 'sandbox' },

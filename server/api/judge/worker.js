@@ -26,7 +26,11 @@ const {
   summarizeSandboxResult,
   summarizeAxiosError,
 } = require('./log');
-const { getLanguage, COMPILE_LIMITS, DEFAULT_ENV, stdioFiles } = require('./languages');
+const {
+  getLanguage, COMPILE_LIMITS, COMPILE_RESULT_MAX, GCC_GUARD,
+  DEFAULT_ENV, stdioFiles, compileStdioFiles,
+} = require('./languages');
+const { resolveCompileStep, primarySourceName, cacheSlot } = require('./compilePlan');
 const { judgeRes } = require('../../db/format');
 const spjCache = require('./checkerCache');
 const artifactCache = require('./artifactCache');
@@ -145,13 +149,13 @@ const resolveLanguage = async (langId) => {
 // ---- compile (SPJ) ----
 const compileSPJ = async (sid, source) => {
   const testlib = await getFile('./comparer/testlib.h');
-  const args = ['/usr/bin/g++-9', '-O2', '-std=c++14', '-DONLINE_JUDGE', 'spj.cpp', '-o', 'spj'];
+  const args = ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, 'spj.cpp', '-o', 'spj'];
   await logEvent(sid, 'spj.compile.start', { args });
   try {
     const result = await runSandbox({
       command: args,
       env: ['PATH=/usr/bin:/bin'],
-      stdio: stdioFiles(),
+      stdio: compileStdioFiles(),
       ...COMPILE_LIMITS,
       inputFiles: {
         'spj.cpp': { content: source },
@@ -188,8 +192,8 @@ const ensureSPJ = async (sid, pid, name = 'checker.cpp') => {
     return { fileId: cached, fromCache: true };
   }
   const result = await compileSPJ(sid, source);
-  if (result.exitCode !== 0) {
-    return { error: 'SPJ Error\n' + ((result.outputFiles && result.outputFiles.stderr) || '') };
+  if (result.exitCode !== 0 || result.status === 'Output Limit Exceeded') {
+    return { error: truncateText('SPJ Error\n' + ((result.outputFiles && result.outputFiles.stderr) || ''), COMPILE_RESULT_MAX) };
   }
   const fileId = result.cachedFiles && result.cachedFiles.spj;
   spjCache.set(pid, source, fileId, name);
@@ -271,7 +275,7 @@ const judgeWithProductChecker = async (product, inputFile, usrOutput, outputFile
     stdio: stdioFiles(),
     limits: { cpuMs: SPJ_CPU_MS, wallMs: SPJ_CPU_MS * 2, memoryMB: SPJ_MEM_MB, stackMB: SPJ_MEM_MB, processes: 50 },
     inputFiles: {
-      [product.binName]: { cachedFile: product.fileId },
+      ...productFiles(product),
       'data.in': { content: inputFile },
       'usr.out': { content: usrOutput },
       'data.out': { content: outputFile },
@@ -602,11 +606,11 @@ const profileAssetContent = (pid, name) =>
 // Submission files by name: the primary source slot maps to submission.code;
 // any extra slots are stored per-submission in submissionFile (fileKey = slot
 // name). primaryCode is what auto-compile feeds to the language compiler.
-const loadProfileSubmit = async (sinfo, profile) => {
+// The primary is also registered under the filename it takes inside the sandbox
+// for this language (main.cpp / solution.h / …) so `submit.main` resolves.
+const loadProfileSubmit = async (sinfo, profile, lang) => {
   const byName = new Map();
-  const files = (profile.submit && profile.submit.files) || [];
-  const primary = files.find((f) => f.kind === 'source');
-  if (primary && primary.name) byName.set(primary.name, sinfo.code);
+  byName.set(primarySourceName(profile, lang && lang.name), sinfo.code);
   const rows = await db.query('SELECT fileKey, content FROM submissionFile WHERE sid=?', [sinfo.sid]);
   for (const r of rows) byName.set(r.fileKey, r.content == null ? '' : r.content);
   return { byName, primaryCode: sinfo.code };
@@ -619,30 +623,37 @@ const resolveCompileInputWithMeta = async (pid, name, submit) => {
   throw new JudgeError('judgement', `编译输入 ${name} 不存在（既非资产也非提交文件）`);
 };
 
-// Compile one step → { product } | { ce }. product = { fileId, runArgs, binName }.
-const compileProfileStep = async (sid, pid, step, lang, submit) => {
-  const base = { env: DEFAULT_ENV, stdio: stdioFiles(), ...COMPILE_LIMITS, outputFiles: ['stdout', 'stderr'] };
+// Compile one step → { product } | { ce }.
+// product = { files: {sandboxName: cachedFileId}, runArgs, runEnv }.
+// 编译诊断被沙箱按 COMPILE_OUTPUT_MAX 截断时 status = Output Limit Exceeded：
+// 这类提交（模板炸弹、#warning 刷屏）当 CE 处理，别让它把日志和 DB 撑爆。
+const compileFailed = (result) =>
+  result.exitCode !== 0 || result.status === 'Output Limit Exceeded';
+
+const compileProfileStep = async (sid, pid, step, lang, submit, profile) => {
+  const base = { env: DEFAULT_ENV, stdio: compileStdioFiles(), ...COMPILE_LIMITS, outputFiles: ['stdout', 'stderr'] };
+  const plan = resolveCompileStep(step, profile, lang && lang.name);
+  if (plan.kind === 'unsupported') throw new JudgeError('judgement', plan.message);
   let result;
-  if (step.command === 'auto') {
+  if (plan.kind === 'auto') {
     if (!lang) throw new JudgeError('judgement', 'auto 编译需要选手语言');
     result = await runSandbox({
       ...base, env: lang.compileEnv || DEFAULT_ENV, command: lang.compileArgs,
       inputFiles: { [lang.sourceFile]: { content: submit.primaryCode } },
       cachedOutputs: [lang.binary], cachePrefix: `nywOJ_${sid}_${step.id}`,
     });
-    if (result.exitCode !== 0) return { ce: result };
+    if (compileFailed(result)) return { ce: result };
     return {
       product: {
-        fileId: result.cachedFiles && result.cachedFiles[lang.binary],
+        files: { [lang.binary]: result.cachedFiles && result.cachedFiles[lang.binary] },
         runArgs: lang.runArgs,
         runEnv: lang.runEnv || DEFAULT_ENV,
-        binName: lang.binary,
       },
     };
   }
   const inputFiles = {};
   const inputMeta = [];
-  for (const name of step.inputs || []) {
+  for (const name of plan.inputs) {
     const resolved = await resolveCompileInputWithMeta(pid, name, submit);
     inputFiles[name] = { content: resolved.content };
     inputMeta.push({ name, ...resolved });
@@ -656,43 +667,53 @@ const compileProfileStep = async (sid, pid, step, lang, submit) => {
       inputMeta.push({ name: 'testlib.h', content: testlib, source: 'implicit_asset' });
     }
   }
+  // Per-language steps get their own cache slot so two languages can't evict
+  // each other's artifact; the hash covers the resolved (substituted) command.
+  const slot = cacheSlot(step, lang && lang.name);
   const cacheable = inputMeta.length > 0 && inputMeta.every((input) => input.source !== 'submit');
   let cacheHash = null;
   if (cacheable) {
-    cacheHash = artifactCache.compileHash(step, inputMeta);
-    const cached = artifactCache.get(pid, step.id, cacheHash);
+    cacheHash = artifactCache.compileHash({ id: slot, command: plan.command }, inputMeta);
+    const cached = artifactCache.get(pid, slot, cacheHash);
     if (cached) {
-      if (await sandboxClient.fileExists(cached)) {
-        await logEvent(sid, 'compile.cache', { id: step.id, pid, cachedFile: cached });
-        return {
-          product: {
-            fileId: cached,
-            runArgs: [step.id],
-            runEnv: DEFAULT_ENV,
-            binName: step.id,
-            cached: true,
-          },
-        };
+      const ids = Object.values(cached);
+      const present = await Promise.all(ids.map((id) => sandboxClient.fileExists(id)));
+      if (present.every(Boolean)) {
+        await logEvent(sid, 'compile.cache', { id: step.id, pid, cachedFiles: cached });
+        return { product: { files: cached, runArgs: plan.runArgs, runEnv: DEFAULT_ENV, cached: true } };
       }
-      artifactCache.invalidate(pid, step.id);
+      artifactCache.invalidate(pid, slot);
       await logEvent(sid, 'compile.cache.miss', { id: step.id, pid, reason: 'sandbox file missing' });
     }
   }
   result = await runSandbox({
-    ...base, command: step.command, inputFiles,
-    cachedOutputs: [step.id], cachePrefix: `nywOJ_${sid}_${step.id}`,
+    ...base, command: plan.command, inputFiles,
+    cachedOutputs: plan.artifacts, cachePrefix: `nywOJ_${sid}_${step.id}`,
   });
-  if (result.exitCode !== 0) return { ce: result };
-  const fileId = result.cachedFiles && result.cachedFiles[step.id];
-  if (cacheable && fileId) artifactCache.set(pid, step.id, cacheHash, fileId);
-  return { product: { fileId, runArgs: [step.id], runEnv: DEFAULT_ENV, binName: step.id, cached: cacheable } };
+  if (compileFailed(result)) return { ce: result };
+  const files = {};
+  for (const name of plan.artifacts) {
+    const id = result.cachedFiles && result.cachedFiles[name];
+    if (!id) throw new JudgeError('judgement', `编译步骤 ${step.id} 没有产出文件 ${name}`);
+    files[name] = id;
+  }
+  if (cacheable) artifactCache.set(pid, slot, cacheHash, files);
+  return { product: { files, runArgs: plan.runArgs, runEnv: DEFAULT_ENV, cached: cacheable } };
+};
+
+// Sandbox inputFiles for a product: every artifact it was compiled into
+// (a native binary is one file; an interpreted product carries its sources).
+const productFiles = (product) => {
+  const out = {};
+  for (const [name, fileId] of Object.entries(product.files || {})) out[name] = { cachedFile: fileId };
+  return out;
 };
 
 const runProduct = async (product, inputFile, timeMs, memMB) => {
   return runSandbox({
     command: product.runArgs, env: product.runEnv || DEFAULT_ENV, stdio: stdioFiles({ content: inputFile }),
     limits: { cpuMs: timeMs, wallMs: timeMs * 2, memoryMB: memMB, stackMB: memMB, processes: 50 },
-    inputFiles: { [product.binName]: { cachedFile: product.fileId } },
+    inputFiles: productFiles(product),
     outputFiles: ['stdout', 'stderr'],
   });
 };
@@ -775,7 +796,7 @@ const pipeGroupStep = async (sid, pid, step, ctx, products, pinfo) => {
     if (!product) throw new JudgeError('judgement', `pipeGroup 成员 ${m.id} 引用了未编译的产物 ${m.exec}`);
     const tl = limitVal(m.limits && m.limits.time, pinfo.timeLimit);
     const ml = limitVal(m.limits && m.limits.mem, pinfo.memoryLimit);
-    const inputFiles = { [product.binName]: { cachedFile: product.fileId } };
+    const inputFiles = productFiles(product);
     // Materialize Ref args (case.input / case.answer / asset:x) into files and
     // pass the sandbox filename as the actual argv token.
     const args = [...product.runArgs];
@@ -856,18 +877,24 @@ const judgeByProfile = async (sid, sinfo, pinfo, profile, isRejudge) => {
     await clearCase(sid);
     if (!conf.JUDGE.ISSERVER) await updateData(pid);
 
-    const submit = await loadProfileSubmit(sinfo, profile);
+    const submit = await loadProfileSubmit(sinfo, profile, lang);
 
     // 1) compile steps
     const products = {};
     for (const step of profile.compile || []) {
-      await logEvent(sid, 'compile.start', { id: step.id, command: step.command });
-      const r = await compileProfileStep(sid, pid, step, lang, submit);
+      const plan = resolveCompileStep(step, profile, lang && lang.name);
+      await logEvent(sid, 'compile.start', { id: step.id, lang: lang && lang.name, command: plan.command || step.command });
+      const r = await compileProfileStep(sid, pid, step, lang, submit, profile);
       await logEvent(sid, 'compile.result', { id: step.id, ...summarizeSandboxResult(r.ce || {}) });
       if (r.ce) {
         const stderr = (r.ce.outputFiles && r.ce.outputFiles.stderr) || '';
         const stdout = (r.ce.outputFiles && r.ce.outputFiles.stdout) || '';
-        const error = `Compilation Error (${step.id})\n` + stderr + (stdout ? '\n' + stdout : '');
+        // 诊断被截断（编译炸弹）时明说，否则选手只会看到一段没头没尾的输出
+        const note = r.ce.status === 'Output Limit Exceeded'
+          ? '\n[编译输出超出上限，已截断；请减少编译期错误/诊断信息]' : '';
+        const error = truncateText(
+          `Compilation Error (${step.id})\n` + stderr + (stdout ? '\n' + stdout : '') + note,
+          COMPILE_RESULT_MAX);
         await db.query('UPDATE submission SET judgeResult=3,compileResult=? WHERE sid=?', [error, sid]);
         await updateProblemSubmitInfo(pid);
         await updateProblemStat(pid);

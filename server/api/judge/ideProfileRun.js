@@ -11,7 +11,10 @@ const path = require('path');
 const db = require('../../db');
 const { handler, fail, ok } = require('../../db/util');
 const { getFile, setFile, delFile } = require('../../file');
-const { getLanguage, stdioFiles, COMPILE_LIMITS, DEFAULT_ENV } = require('./languages');
+const { getLanguage, stdioFiles, compileStdioFiles, COMPILE_LIMITS, GCC_GUARD, DEFAULT_ENV } = require('./languages');
+const {
+  resolveCompileStep, primarySourceName, slotDisplayName, cacheSlot, profileLangMask,
+} = require('./compilePlan');
 const { problemAuth, getProblemLang } = require('../problem/core');
 const { profileForType, summarizeJudge, validateProfile } = require('../problem/judgeProfile');
 const { getCompareResult } = require('./core');
@@ -135,18 +138,25 @@ const resolveLanguage = async (langId) => {
   return { name: row.name, ...cfg };
 };
 
-const materializeSlots = (profile) => {
+// `langName` resolves the primary slot's per-language filename; without one the
+// primary slot is reported unnamed (the IDE picks the language later).
+const materializeSlots = (profile, langName = null) => {
   const slots = ((profile.submit && profile.submit.files) || [])
     .filter((f) => f && (f.kind === 'source' || f.kind === 'file'));
   const primaryIndex = slots.findIndex((f) => f.kind === 'source');
-  return slots.map((slot, i) => ({
-    name: slot.name || '',
-    label: slot.label || slot.name || `文件 ${i + 1}`,
-    kind: slot.kind,
-    maxKB: slot.maxKB || 100,
-    optional: !!slot.optional,
-    primary: i === primaryIndex,
-  }));
+  return slots.map((slot, i) => {
+    const name = (i === primaryIndex && langName)
+      ? primarySourceName(profile, langName)
+      : slotDisplayName(slot.name);
+    return {
+      name,
+      label: slot.label || name || `文件 ${i + 1}`,
+      kind: slot.kind,
+      maxKB: slot.maxKB || 100,
+      optional: !!slot.optional,
+      primary: i === primaryIndex,
+    };
+  });
 };
 
 const validateTextBytes = (value, max, label) => {
@@ -155,8 +165,8 @@ const validateTextBytes = (value, max, label) => {
   }
 };
 
-const loadSubmitFromBody = (profile, bodyFiles) => {
-  const slots = materializeSlots(profile);
+const loadSubmitFromBody = (profile, bodyFiles, lang) => {
+  const slots = materializeSlots(profile, lang && lang.name);
   const files = Array.isArray(bodyFiles) ? bodyFiles : [];
   const primaryIndex = slots.findIndex((slot) => slot.kind === 'source');
   if (primaryIndex < 0) throw new IdeJudgeError('judgement', '该题无代码提交槽');
@@ -183,10 +193,12 @@ const resolveCompileInputWithMeta = async (pid, name, submit) => {
   throw new IdeJudgeError('judgement', `编译输入 ${name} 不存在`);
 };
 
-const compileProfileStep = async (pid, runId, step, lang, submit) => {
-  const base = { env: DEFAULT_ENV, stdio: stdioFiles(), ...COMPILE_LIMITS, outputFiles: ['stdout', 'stderr'] };
+const compileProfileStep = async (pid, runId, step, lang, submit, profile) => {
+  const base = { env: DEFAULT_ENV, stdio: compileStdioFiles(), ...COMPILE_LIMITS, outputFiles: ['stdout', 'stderr'] };
+  const plan = resolveCompileStep(step, profile, lang && lang.name);
+  if (plan.kind === 'unsupported') throw new IdeJudgeError('user', plan.message);
   let result;
-  if (step.command === 'auto') {
+  if (plan.kind === 'auto') {
     result = (await runSandbox({
       ...base,
       env: lang.compileEnv || DEFAULT_ENV,
@@ -199,17 +211,16 @@ const compileProfileStep = async (pid, runId, step, lang, submit) => {
     if (result.status !== 'Accepted' || result.exitCode !== 0) return { ce: result };
     return {
       product: {
-        fileId: result.cachedFiles && result.cachedFiles[lang.binary],
+        files: { [lang.binary]: result.cachedFiles && result.cachedFiles[lang.binary] },
         runArgs: lang.runArgs,
         runEnv: lang.runEnv || DEFAULT_ENV,
-        binName: lang.binary,
       },
     };
   }
 
   const inputFiles = {};
   const inputMeta = [];
-  for (const name of step.inputs || []) {
+  for (const name of plan.inputs) {
     const resolved = await resolveCompileInputWithMeta(pid, name, submit);
     inputFiles[name] = { content: resolved.content };
     inputMeta.push({ name, ...resolved });
@@ -221,38 +232,44 @@ const compileProfileStep = async (pid, runId, step, lang, submit) => {
       inputMeta.push({ name: 'testlib.h', content: testlib, source: 'implicit_asset' });
     }
   }
+  const slot = cacheSlot(step, lang && lang.name);
   const cacheable = inputMeta.length > 0 && inputMeta.every((input) => input.source !== 'submit');
   let cacheHash = null;
   if (cacheable) {
-    cacheHash = artifactCache.compileHash(step, inputMeta);
-    const cached = artifactCache.get(pid, step.id, cacheHash);
+    cacheHash = artifactCache.compileHash({ id: slot, command: plan.command }, inputMeta);
+    const cached = artifactCache.get(pid, slot, cacheHash);
     if (cached) {
-      if (await sandboxClient.fileExists(cached)) {
-        return {
-          product: {
-            fileId: cached,
-            runArgs: [step.id],
-            runEnv: DEFAULT_ENV,
-            binName: step.id,
-            cached: true,
-          },
-        };
+      const present = await Promise.all(Object.values(cached).map((id) => sandboxClient.fileExists(id)));
+      if (present.every(Boolean)) {
+        return { product: { files: cached, runArgs: plan.runArgs, runEnv: DEFAULT_ENV, cached: true } };
       }
-      artifactCache.invalidate(pid, step.id);
+      artifactCache.invalidate(pid, slot);
     }
   }
   result = (await runSandbox({
     ...base,
-    command: step.command,
+    command: plan.command,
     inputFiles,
-    cachedOutputs: [step.id],
+    cachedOutputs: plan.artifacts,
     cachePrefix: `nywOJ_ide_${runId}_${step.id}`,
   }))[0];
   if (result.status === 'Internal Error') throw new IdeJudgeError('system', '评测机编译环境不可用');
   if (result.status !== 'Accepted' || result.exitCode !== 0) return { ce: result };
-  const fileId = result.cachedFiles && result.cachedFiles[step.id];
-  if (cacheable && fileId) artifactCache.set(pid, step.id, cacheHash, fileId);
-  return { product: { fileId, runArgs: [step.id], runEnv: DEFAULT_ENV, binName: step.id, cached: cacheable } };
+  const files = {};
+  for (const name of plan.artifacts) {
+    const id = result.cachedFiles && result.cachedFiles[name];
+    if (!id) throw new IdeJudgeError('judgement', `编译步骤 ${step.id} 没有产出文件 ${name}`);
+    files[name] = id;
+  }
+  if (cacheable) artifactCache.set(pid, slot, cacheHash, files);
+  return { product: { files, runArgs: plan.runArgs, runEnv: DEFAULT_ENV, cached: cacheable } };
+};
+
+// Sandbox inputFiles for a product: every artifact it was compiled into.
+const productFiles = (product) => {
+  const out = {};
+  for (const [name, fileId] of Object.entries(product.files || {})) out[name] = { cachedFile: fileId };
+  return out;
 };
 
 const runProduct = (product, inputFile, timeMs, memoryLimitMB) =>
@@ -261,7 +278,7 @@ const runProduct = (product, inputFile, timeMs, memoryLimitMB) =>
     env: product.runEnv || DEFAULT_ENV,
     stdio: stdioFiles({ content: inputFile }),
     limits: { cpuMs: timeMs, wallMs: timeMs * 2, memoryMB: memoryLimitMB, stackMB: memoryLimitMB, processes: 50 },
-    inputFiles: { [product.binName]: { cachedFile: product.fileId } },
+    inputFiles: productFiles(product),
   }).then((r) => r[0]);
 
 const resolveProfileRef = async (ref, ctx) => {
@@ -334,7 +351,7 @@ const pipeGroupStep = async (pid, step, ctx, products, pinfo) => {
     if (!product) throw new IdeJudgeError('judgement', `pipeGroup 成员 ${m.id} 引用了未编译的产物 ${m.exec}`);
     const timeLimit = limitVal(m.limits && m.limits.time, pinfo.timeLimit);
     const memoryLimit = limitVal(m.limits && m.limits.mem, pinfo.memoryLimit);
-    const inputFiles = { [product.binName]: { cachedFile: product.fileId } };
+    const inputFiles = productFiles(product);
     const args = [...product.runArgs];
     let seq = 0;
     for (const raw of m.args || []) {
@@ -396,9 +413,9 @@ const pipeGroupStep = async (pid, step, ctx, products, pinfo) => {
 const compileSPJ = async (source) => {
   const testlib = await getFile('./comparer/testlib.h');
   const result = (await runSandbox({
-    command: ['/usr/bin/g++-9', '-O2', '-std=c++14', '-DONLINE_JUDGE', 'spj.cpp', '-o', 'spj'],
+    command: ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE', ...GCC_GUARD, 'spj.cpp', '-o', 'spj'],
     env: ['PATH=/usr/bin:/bin'],
-    stdio: stdioFiles(),
+    stdio: compileStdioFiles(),
     ...COMPILE_LIMITS,
     inputFiles: { 'spj.cpp': { content: source }, 'testlib.h': { content: testlib || '' } },
     outputFiles: ['stdout', 'stderr'],
@@ -476,7 +493,7 @@ const runProfileOnce = async ({ pid, profile, pinfo, lang, files, input, answer,
   const valid = validateProfile(profile);
   if (!valid.ok) throw new IdeJudgeError('judgement', '题目评测配置校验失败: ' + valid.errors.slice(0, 5).join('；'));
 
-  const submit = loadSubmitFromBody(profile, files);
+  const submit = loadSubmitFromBody(profile, files, lang);
   const runId = `${pid}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const products = {};
   const ownedFileIds = [];
@@ -484,7 +501,7 @@ const runProfileOnce = async ({ pid, profile, pinfo, lang, files, input, answer,
 
   try {
     for (const step of profile.compile || []) {
-      const compiled = await compileProfileStep(pid, runId, step, lang, submit);
+      const compiled = await compileProfileStep(pid, runId, step, lang, submit, profile);
       if (compiled.ce) {
         const filesOut = compiled.ce.outputFiles || {};
         return {
@@ -494,9 +511,10 @@ const runProfileOnce = async ({ pid, profile, pinfo, lang, files, input, answer,
           compileOutput: truncate((filesOut.stderr || '') + (filesOut.stdout ? '\n' + filesOut.stdout : '')),
         };
       }
-      if (!compiled.product || !compiled.product.fileId) throw new IdeJudgeError('system', `编译产物 ${step.id} 缺失`);
+      const productIds = Object.values((compiled.product && compiled.product.files) || {}).filter(Boolean);
+      if (!productIds.length) throw new IdeJudgeError('system', `编译产物 ${step.id} 缺失`);
       products[step.id] = compiled.product;
-      if (!compiled.product.cached) ownedFileIds.push(compiled.product.fileId);
+      if (!compiled.product.cached) ownedFileIds.push(...productIds);
       steps.push({ kind: 'compile', id: step.id, status: 'Accepted' });
     }
 
@@ -658,7 +676,7 @@ exports.problemContext = handler(async (req, res) => {
     data: {
       pid: row.pid,
       title: row.title,
-      langMask: row.lang,
+      langMask: row.lang & profileLangMask(profile),
       timeLimit: row.timeLimit,
       memoryLimit: row.memoryLimit,
       runnable: submitMode === 'code',
@@ -688,8 +706,10 @@ exports.profileRun = handler(async (req, res) => {
 
   const lang = await resolveLanguage(langId);
   if (!lang) return fail(res, '非法语言');
-  const langMask = await getProblemLang(pid);
-  if (!((1 << langId) & langMask)) return fail(res, '非法语言');
+  if (!((1 << langId) & (await getProblemLang(pid)))) return fail(res, '非法语言');
+  if (!((1 << langId) & profileLangMask(profile))) {
+    return fail(res, `本题的评测流程未配置 ${lang.name} 的编译命令`);
+  }
 
   const input = req.body.input == null ? '' : String(req.body.input);
   const answer = req.body.answer == null ? '' : String(req.body.answer);
