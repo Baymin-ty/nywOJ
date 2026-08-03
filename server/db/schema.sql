@@ -6,11 +6,12 @@
 --   2) auth/migration.sql   RBAC 权限表
 --   3) db/add_*.sql         增量迁移（幂等，schema 已含时为 no-op）
 -- FK_CHECKS 关闭以规避 mysqldump 字母序导致的外键前向引用。
+-- 保持兼容 MariaDB 与 MySQL 客户端；不要保留 mariadb-dump 生成的
+-- sandbox mode 客户端专用头。
 -- =============================================================================
 
 SET FOREIGN_KEY_CHECKS=0;
 
-/*M!999999\- enable the sandbox mode */ 
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE IF NOT EXISTS `announcement` (

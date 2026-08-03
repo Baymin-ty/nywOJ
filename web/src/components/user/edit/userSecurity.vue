@@ -4,7 +4,7 @@
       修改密码
     </div>
     <el-divider />
-    <el-col :span="12">
+    <el-col :xs="24" :sm="18" :md="12">
       <el-form label-position="top">
         <el-form-item label="旧密码">
           <el-input v-model="updPwd.old" type="password" />
@@ -22,7 +22,7 @@
       修改邮箱
     </div>
     <el-divider />
-    <el-col :span="12">
+    <el-col :xs="24" :sm="18" :md="12">
       <el-form label-position="top">
         <el-form-item label="新邮箱">
           <el-input v-model="updEmail.new" type="text" placeholder="请输入新邮箱" />
@@ -114,6 +114,21 @@ export default {
 @media (max-width: 768px) {
   .user-security-edit {
     margin: 0;
+  }
+
+  .user-security-edit > :deep(.el-col) {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .user-security-edit :deep(.el-form-item) {
+    margin-bottom: 16px;
+  }
+
+  .user-security-edit > :deep(.el-col > .el-button),
+  .user-security-edit > :deep(.el-col > .el-form > .el-button) {
+    width: 100%;
   }
 }
 </style>

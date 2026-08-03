@@ -2,7 +2,7 @@
   <div class="site-header">
   <el-menu class="desktop-nav" mode="horizontal" :default-active="this.$store.state.activeTitle" :router="true">
     <el-menu-item index="/rabbit" style="height: auto">
-      <img style="margin-top: 3px;" src="../assets/icon.png" class="icon">
+      <img style="margin-top: 3px;" src="../assets/icon.png" class="icon" alt="nywOJ">
     </el-menu-item>
     <el-menu-item index="/">
       <el-icon>
@@ -118,28 +118,24 @@
         </el-icon>
         权限管理
       </el-menu-item>
-      <span v-if="$canAny('user.manage')" @click="broadcastDialog = true">
-        <el-menu-item>
-          <el-icon>
-            <Promotion />
-          </el-icon>
-          发送广播
-        </el-menu-item>
-      </span>
+      <el-menu-item v-if="$canAny('user.manage')" @click="broadcastDialog = true">
+        <el-icon>
+          <Promotion />
+        </el-icon>
+        发送广播
+      </el-menu-item>
       <el-menu-item index="/paste">
         <el-icon>
           <Document />
         </el-icon>
         剪贴板
       </el-menu-item>
-      <span @click="logout">
-        <el-menu-item>
-          <el-icon>
-            <Close />
-          </el-icon>
-          退出登录
-        </el-menu-item>
-      </span>
+      <el-menu-item @click="logout">
+        <el-icon>
+          <Close />
+        </el-icon>
+        退出登录
+      </el-menu-item>
     </el-sub-menu>
   </el-menu>
 
@@ -677,7 +673,7 @@ export default {
 
   .mobile-nav {
     display: grid;
-    grid-template-columns: 44px 36px minmax(0, 1fr) auto;
+    grid-template-columns: 44px 44px minmax(0, 1fr) auto;
     gap: 4px;
     align-items: center;
     height: 56px;
@@ -687,16 +683,18 @@ export default {
 
   .mobile-menu-button,
   .mobile-action-button {
-    width: 44px;
-    height: 44px;
+    width: 44px !important;
+    min-width: 44px;
+    height: 44px !important;
+    min-height: 44px;
     margin: 0;
   }
 
   .mobile-brand {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 
   .mobile-brand-icon {
@@ -751,8 +749,8 @@ export default {
   }
 
   .mobile-user-dropdown .el-dropdown-menu__item {
-    min-height: 44px;
-    padding: 0 16px;
+    min-height: 38px;
+    padding: 0 14px;
   }
 }
 </style>

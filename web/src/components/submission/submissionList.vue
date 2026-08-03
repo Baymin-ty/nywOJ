@@ -21,8 +21,12 @@
             <el-popconfirm v-if="canBulkRejudge" confirm-button-text="确认" cancel-button-text="取消"
               :title="`确认批量重测选中的 ${selectedSids.length} 条提交？`" @confirm="bulkRejudge">
               <template #reference>
-                <el-button type="warning" plain :disabled="selectedSids.length === 0">
-                  批量重测
+                <el-button class="bulk-rejudge-btn" :disabled="selectedSids.length === 0">
+                  <el-icon class="el-icon--left">
+                    <RefreshRight />
+                  </el-icon>
+                  <span>批量重测</span>
+                  <span v-if="selectedSids.length" class="bulk-count">{{ selectedSids.length }}</span>
                 </el-button>
               </template>
             </el-popconfirm>
@@ -128,6 +132,49 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="mobile-submission-list" v-loading="!finished">
+        <el-empty v-if="finished && submissionList.length === 0" description="暂无提交" :image-size="64" />
+        <article
+          v-for="submission in submissionList"
+          :key="submission.sid"
+          class="mobile-submission-card"
+          role="link"
+          tabindex="0"
+          :aria-label="`查看提交 ${submission.sid}`"
+          @click="go2s(submission)"
+          @keydown.enter.self="go2s(submission)"
+        >
+          <div class="mobile-submission-head" :class="{ selectable: canBulkRejudge }">
+            <input
+              v-if="canBulkRejudge"
+              type="checkbox"
+              :checked="selectedSids.includes(submission.sid)"
+              :aria-label="`选择提交 ${submission.sid}`"
+              @click.stop
+              @change="toggleMobileSelection(submission, $event.target.checked)"
+            />
+            <span class="mobile-submission-id">#{{ submission.sid }}</span>
+            <router-link class="rlink mobile-submission-title" :to="'/problem/' + submission.pid" @click.stop>
+              {{ submission.title }}
+            </router-link>
+            <span class="score-text" :style="{ color: scoreColor[Math.floor(submission.score / 10)] }">{{ submission.score }}</span>
+          </div>
+          <div class="mobile-submission-result">
+            <span class="res-pill" :style="pillStyle(submission.judgeResult)">
+              <span v-if="isLiveResult(submission.judgeResult)" class="live-dot" />
+              {{ submission.judgeResult }}
+            </span>
+            <el-tag v-if="!submission.isPublic" type="danger" size="small">私有</el-tag>
+          </div>
+          <div class="mobile-submission-meta">
+            <router-link class="rlink" :to="'/user/' + submission.uid" @click.stop>{{ submission.name }}</router-link>
+            <span>{{ langText(submission) }}</span>
+            <span>{{ submission.time }} ms · {{ submission.memory }}</span>
+            <span>{{ submission.submitTime }}</span>
+          </div>
+        </article>
+      </div>
 
       <div class="sub-footer">
         <el-pagination background @current-change="handleCurrentChange" :current-page="currentPage"
@@ -291,6 +338,12 @@ export default {
     onSelectionChange(rows) {
       this.selectedSids = (rows || []).map(r => r.sid);
     },
+    toggleMobileSelection(row, checked) {
+      const selected = new Set(this.selectedSids);
+      if (checked) selected.add(row.sid);
+      else selected.delete(row.sid);
+      this.selectedSids = Array.from(selected);
+    },
     bulkRejudge() {
       const sids = [...this.selectedSids];
       if (!sids.length) return;
@@ -406,6 +459,49 @@ export default {
   flex-wrap: wrap;
 }
 
+.bulk-rejudge-btn {
+  font-weight: 650;
+  color: #a85d00;
+  background: #fff8eb;
+  border-color: #e8a23a;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.bulk-rejudge-btn:not(.is-disabled):hover,
+.bulk-rejudge-btn:not(.is-disabled):focus {
+  color: #fff;
+  background: #d98200;
+  border-color: #d98200;
+}
+
+.sub-actions :deep(.bulk-rejudge-btn.is-disabled) {
+  color: #a8abb2;
+  background: #f5f7fa;
+  border-color: #dcdfe6;
+  opacity: 1;
+}
+
+.bulk-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  background: #d98200;
+  border-radius: 999px;
+}
+
+.bulk-rejudge-btn:hover .bulk-count,
+.bulk-rejudge-btn:focus .bulk-count {
+  color: #d98200;
+  background: #fff;
+}
+
 .contest-toggle {
   font-size: 13px;
   font-weight: 600;
@@ -450,6 +546,10 @@ export default {
 
 .sub-table :deep(.el-table__row) {
   cursor: pointer;
+}
+
+.mobile-submission-list {
+  display: none;
 }
 
 .res-pill {
@@ -520,6 +620,18 @@ export default {
     justify-content: center;
   }
 
+  .sub-actions {
+    gap: 10px;
+  }
+
+  .sub-actions .el-button-group {
+    justify-content: center;
+  }
+
+  .bulk-rejudge-btn {
+    min-width: 0;
+  }
+
   .filter-bar {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -532,6 +644,84 @@ export default {
 
   .contest-toggle {
     justify-content: center;
+  }
+
+  .sub-table {
+    display: none;
+  }
+
+  .mobile-submission-list {
+    display: grid;
+    gap: 8px;
+  }
+
+  .mobile-submission-card {
+    min-width: 0;
+    padding: 11px;
+    cursor: pointer;
+    background: #fff;
+    border: 1px solid #e8ebf0;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(31, 45, 61, 0.04);
+  }
+
+  .mobile-submission-card:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: 2px;
+  }
+
+  .mobile-submission-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 7px;
+    align-items: center;
+  }
+
+  .mobile-submission-head.selectable {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .mobile-submission-id {
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-submission-title {
+    min-width: 0;
+    overflow: hidden;
+    color: #303133;
+    font-size: 14px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-submission-result {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: 9px 0 0 28px;
+  }
+
+  .mobile-submission-result .res-pill {
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+
+  .mobile-submission-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    margin: 9px 0 0 28px;
+    color: #7b8494;
+    font-size: 12px;
+  }
+
+  .mobile-submission-meta > * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 </style>

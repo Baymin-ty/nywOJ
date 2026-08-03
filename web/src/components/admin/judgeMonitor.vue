@@ -80,7 +80,7 @@
         <span>注册评测机</span>
         <span class="client-note">队列显示为 运行 / 等待 / 并发</span>
       </div>
-      <el-table :data="monitor.clients || []" height="280" :header-cell-style="{ textAlign: 'center' }"
+      <el-table class="desktop-monitor-table" :data="monitor.clients || []" height="280" :header-cell-style="{ textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }">
         <el-table-column prop="name" label="名称" min-width="130" />
         <el-table-column prop="endpoint" label="地址" min-width="220">
@@ -139,6 +139,61 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="mobile-monitor-list" v-loading="loading">
+        <el-empty v-if="!loading && !(monitor.clients || []).length" description="暂无注册评测机" :image-size="72" />
+        <article v-for="client in monitor.clients || []" :key="client.id" class="mobile-monitor-row">
+          <div class="mobile-monitor-head">
+            <strong>{{ client.name }}</strong>
+            <div class="mobile-monitor-tags">
+              <el-tag :type="client.enabled ? 'success' : 'info'" size="small">
+                {{ client.enabled ? '启用' : '禁用' }}
+              </el-tag>
+              <el-tag :type="statusTagType(client.lastStatus)" size="small">
+                {{ client.lastStatus || 'new' }}
+              </el-tag>
+            </div>
+          </div>
+          <dl class="mobile-monitor-meta">
+            <div class="mobile-monitor-meta-wide">
+              <dt>地址</dt>
+              <dd>{{ client.endpoint || '-' }}</dd>
+            </div>
+            <div>
+              <dt>队列</dt>
+              <dd>{{ client.queueRunning || 0 }} / {{ client.queueWaiting || 0 }} / {{ client.queueConcurrency || 0 }}</dd>
+            </div>
+            <div>
+              <dt>最近联系</dt>
+              <dd>{{ client.lastSeenAt || '-' }}</dd>
+            </div>
+            <div>
+              <dt>最近任务</dt>
+              <dd>
+                <router-link v-if="client.lastTaskSid" class="rlink" :to="'/submission/' + client.lastTaskSid">
+                  #{{ client.lastTaskSid }}
+                </router-link>
+                <span v-else>-</span>
+              </dd>
+            </div>
+          </dl>
+          <div v-if="$can('judge.client.manage')" class="mobile-monitor-actions">
+            <el-button size="small" plain @click="openEditClient(client)">编辑</el-button>
+            <el-button size="small" plain :type="client.enabled ? 'warning' : 'success'" @click="toggleClient(client)">
+              {{ client.enabled ? '禁用' : '启用' }}
+            </el-button>
+            <el-popconfirm confirm-button-text="确认" cancel-button-text="取消" title="确认重置此评测机 Key?" @confirm="resetClientKey(client)">
+              <template #reference>
+                <el-button size="small" plain type="warning">重置 Key</el-button>
+              </template>
+            </el-popconfirm>
+            <el-popconfirm confirm-button-text="确认" cancel-button-text="取消" title="确认删除此评测机?" @confirm="deleteClient(client)">
+              <template #reference>
+                <el-button size="small" plain type="danger">删除</el-button>
+              </template>
+            </el-popconfirm>
+          </div>
+        </article>
+      </div>
     </section>
 
     <div class="section-grid">
@@ -492,6 +547,10 @@ h1 {
   margin-top: 12px;
 }
 
+.mobile-monitor-list {
+  display: none;
+}
+
 .throughput {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -532,15 +591,38 @@ h1 {
 
   .metric-grid,
   .section-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .section-grid {
     grid-template-columns: 1fr;
+  }
+
+  .metric {
+    min-height: 78px;
+    padding: 12px;
+  }
+
+  .metric-value {
+    margin-top: 5px;
+    font-size: 24px;
   }
 
   .throughput {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .throughput div {
-    min-height: 86px;
+    min-height: 74px;
+  }
+
+  .throughput span {
+    font-size: 23px;
+  }
+
+  .throughput label {
+    margin-top: 4px;
+    font-size: 11px;
   }
 
   .panel {
@@ -550,6 +632,89 @@ h1 {
   .client-title-row {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .clients-card .desktop-monitor-table {
+    display: none;
+  }
+
+  .mobile-monitor-list {
+    display: block;
+    min-height: 120px;
+  }
+
+  .mobile-monitor-row {
+    padding: 14px 0;
+    border-bottom: 1px solid #ebeef5;
+  }
+
+  .mobile-monitor-row:first-of-type {
+    padding-top: 2px;
+  }
+
+  .mobile-monitor-row:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .mobile-monitor-head,
+  .mobile-monitor-tags,
+  .mobile-monitor-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobile-monitor-head {
+    justify-content: space-between;
+  }
+
+  .mobile-monitor-head strong {
+    min-width: 0;
+    color: #303133;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-monitor-tags {
+    flex: none;
+  }
+
+  .mobile-monitor-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+    margin: 12px 0;
+  }
+
+  .mobile-monitor-meta div {
+    min-width: 0;
+  }
+
+  .mobile-monitor-meta-wide {
+    grid-column: 1 / -1;
+  }
+
+  .mobile-monitor-meta dt {
+    margin-bottom: 3px;
+    color: #909399;
+    font-size: 11px;
+  }
+
+  .mobile-monitor-meta dd {
+    margin: 0;
+    color: #303133;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-monitor-actions {
+    flex-wrap: wrap;
+  }
+
+  .mobile-monitor-actions :deep(.el-button) {
+    min-height: 40px;
+    margin-left: 0;
   }
 }
 </style>

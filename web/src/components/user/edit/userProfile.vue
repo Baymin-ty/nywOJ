@@ -174,6 +174,41 @@ export default {
     margin: 0;
   }
 
+  .user-profile-edit :deep(.el-row) {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  .user-profile-edit :deep(.el-col) {
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .user-profile-edit :deep(.el-col:nth-child(2)) {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+
+  .user-profile-edit :deep(.el-col:nth-child(2) > div) {
+    margin: 0 !important;
+  }
+
+  .user-profile-edit :deep(.el-avatar) {
+    width: 88px !important;
+    height: 88px !important;
+    border-radius: 12px;
+  }
+
+  .header {
+    font-size: 20px;
+  }
+
+  .user-profile-edit :deep(.el-form-item) {
+    margin-bottom: 16px;
+  }
+
   :deep(.v-md-editor) {
     min-width: 0;
   }

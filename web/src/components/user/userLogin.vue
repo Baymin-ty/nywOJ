@@ -34,7 +34,7 @@
           </el-form>
         </el-tab-pane>
       </el-tabs>
-      <div class="forgot-link" @click="$router.push('/user/forgot')">忘记密码？通过邮箱找回</div>
+      <button type="button" class="forgot-link" @click="$router.push('/user/forgot')">忘记密码？通过邮箱找回</button>
       <el-divider />
       <el-button type="info" plain @click="$router.push('/user/reg')"
         style="width: 100%; height: 40px;">新用户？点此注册</el-button>
@@ -140,10 +140,18 @@ export default {
 }
 
 .forgot-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 8px;
   margin-top: 12px;
   font-size: 13px;
   color: #409EFF;
   cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
 }
 
 .forgot-link:hover {
@@ -160,16 +168,37 @@ export default {
   }
 
   :deep(.el-form-item) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin-left: 0 !important;
   }
 
+  :deep(.el-form-item__label) {
+    width: 100%;
+    height: auto;
+    padding: 0 0 6px;
+    line-height: 1.4;
+    justify-content: flex-start;
+  }
+
   :deep(.el-form-item__content) {
+    width: 100%;
     min-width: 0;
+  }
+
+  :deep(.el-input) {
+    width: 100%;
   }
 
   :deep(.el-button[style*="width: 250px"]) {
     width: 100% !important;
-    max-width: 250px;
+    max-width: none;
+  }
+
+  :deep(.el-button),
+  :deep(.el-input__wrapper),
+  .forgot-link {
+    min-height: 44px;
   }
 }
 </style>

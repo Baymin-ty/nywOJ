@@ -272,7 +272,7 @@
           显示 {{ judging.length || 0 }} / {{ stats.pendingJudgementContestCount || 0 }} 场
         </span>
       </div>
-      <el-table :data="judging" v-loading="loading" empty-text="暂无等待测评的 Rated 比赛">
+      <el-table class="rating-desktop-table" :data="judging" v-loading="loading" empty-text="暂无等待测评的 Rated 比赛">
         <el-table-column label="比赛" min-width="220">
           <template #default="scope">
             <router-link class="contest-link" :to="'/contest/' + scope.row.cid">{{ scope.row.title }}</router-link>
@@ -300,6 +300,29 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="rating-mobile-list" v-loading="loading">
+        <el-empty v-if="!loading && !judging.length" description="暂无等待测评的 Rated 比赛" :image-size="72" />
+        <article v-for="row in judging" :key="`judging-${row.cid}`" class="rating-mobile-row">
+          <div class="rating-mobile-head">
+            <router-link class="contest-link" :to="'/contest/' + row.cid">{{ row.title }}</router-link>
+            <el-tag :type="row.ratingRowCount ? 'warning' : 'info'" effect="plain">
+              {{ row.ratingRowCount ? '需重算' : '未结算' }}
+            </el-tag>
+          </div>
+          <div class="rating-mobile-sub">{{ row.start }}</div>
+          <dl class="rating-mobile-meta rating-mobile-meta-three">
+            <div><dt>待测提交</dt><dd>{{ row.pendingJudgementCount || 0 }}</dd></div>
+            <div><dt>用户</dt><dd>{{ row.pendingUserCount || 0 }}</dd></div>
+            <div><dt>题目</dt><dd>{{ row.pendingProblemCount || 0 }}</dd></div>
+          </dl>
+          <div class="rating-mobile-actions">
+            <el-button size="small" plain @click="previewPendingContest(row)">预览</el-button>
+            <el-button size="small" plain @click="$router.push({ path: '/contest/' + row.cid, query: { tab: 'submission' } })">
+              提交
+            </el-button>
+          </div>
+        </article>
+      </div>
     </section>
 
     <section class="panel" v-if="invalidLastSubmissions.length || stats.invalidLastSubmissionCount">
@@ -310,7 +333,7 @@
           显示 {{ invalidLastSubmissions.length || 0 }} / {{ stats.invalidLastSubmissionCount || 0 }} 条
         </span>
       </div>
-      <el-table :data="invalidLastSubmissions" v-loading="loading" empty-text="暂无无效最后提交">
+      <el-table class="rating-desktop-table" :data="invalidLastSubmissions" v-loading="loading" empty-text="暂无无效最后提交">
         <el-table-column label="比赛" min-width="220">
           <template #default="scope">
             <router-link class="contest-link" :to="'/contest/' + scope.row.cid">{{ scope.row.title }}</router-link>
@@ -354,6 +377,39 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="rating-mobile-list" v-loading="loading">
+        <el-empty v-if="!loading && !invalidLastSubmissions.length" description="暂无无效最后提交" :image-size="72" />
+        <article v-for="row in invalidLastSubmissions" :key="`invalid-${row.cid}-${row.uid}-${row.sid || 0}`" class="rating-mobile-row">
+          <div class="rating-mobile-head">
+            <router-link class="contest-link" :to="'/contest/' + row.cid">{{ row.title }}</router-link>
+            <el-tag type="warning" effect="plain">{{ invalidLastSubmissionReasonLabel(row.reason) }}</el-tag>
+          </div>
+          <div class="rating-mobile-sub">CID {{ row.cid }} · {{ row.start }}</div>
+          <dl class="rating-mobile-meta">
+            <div>
+              <dt>用户</dt>
+              <dd>
+                <router-link v-if="!row.missingUser" class="contest-link" :to="userProfilePath(row.username)">{{ row.username }}</router-link>
+                <span v-else>{{ row.username }}</span>
+                <span class="rating-mobile-detail">UID {{ row.uid }}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>记录</dt>
+              <dd>
+                <router-link v-if="row.sid && !row.missingSubmission" class="contest-link" :to="'/submission/' + row.sid">SID {{ row.sid }}</router-link>
+                <span v-else>SID {{ row.sid || '-' }}</span>
+                <span class="rating-mobile-detail">PID {{ row.pid || '-' }}</span>
+              </dd>
+            </div>
+          </dl>
+          <div class="rating-mobile-actions">
+            <el-button size="small" plain @click="$router.push({ path: '/contest/' + row.cid, query: { tab: 'rank' } })">
+              排行榜
+            </el-button>
+          </div>
+        </article>
+      </div>
     </section>
 
     <section class="panel" v-if="drift.length || stats.ratingDriftContestCount">
@@ -364,7 +420,7 @@
           显示 {{ drift.length || 0 }} / {{ stats.ratingDriftContestCount || 0 }} 场
         </span>
       </div>
-      <el-table :data="drift" v-loading="loading" empty-text="暂无需重算比赛">
+      <el-table class="rating-desktop-table" :data="drift" v-loading="loading" empty-text="暂无需重算比赛">
         <el-table-column label="比赛" min-width="220">
           <template #default="scope">
             <router-link class="contest-link" :to="'/contest/' + scope.row.cid">{{ scope.row.title }}</router-link>
@@ -400,6 +456,30 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="rating-mobile-list" v-loading="loading">
+        <el-empty v-if="!loading && !drift.length" description="暂无需重算比赛" :image-size="72" />
+        <article v-for="row in drift" :key="`drift-${row.cid}`" class="rating-mobile-row">
+          <div class="rating-mobile-head">
+            <router-link class="contest-link" :to="'/contest/' + row.cid">{{ row.title }}</router-link>
+            <el-tag type="warning" effect="plain">{{ driftReasonLabel(row.reason) }}</el-tag>
+          </div>
+          <div class="rating-mobile-sub">{{ row.start }}</div>
+          <dl class="rating-mobile-meta">
+            <div><dt>记录</dt><dd>{{ row.rowCount || 0 }} / {{ row.expectedRowCount || 0 }}</dd></div>
+            <div><dt>差异用户</dt><dd>{{ row.diffUserCount || 0 }}</dd></div>
+          </dl>
+          <div class="rating-mobile-message">{{ driftMismatchText(row) }}</div>
+          <div class="rating-mobile-actions">
+            <el-button size="small" plain :loading="previewingCid === row.cid" @click="previewPendingContest(row)">预览</el-button>
+            <el-button size="small" type="primary" :loading="settlingCid === row.cid" @click="settlePendingContest(row, '重算')">
+              重算
+            </el-button>
+            <el-button size="small" plain @click="$router.push({ path: '/contest/' + row.cid, query: { tab: 'manageC' } })">
+              管理
+            </el-button>
+          </div>
+        </article>
+      </div>
     </section>
 
     <section class="panel" v-if="pending.length || stats.pendingRatedContestCount">
@@ -410,7 +490,7 @@
           显示 {{ pending.length || 0 }} / {{ stats.pendingRatedContestCount || 0 }} 场
         </span>
       </div>
-      <el-table :data="pending" v-loading="loading" empty-text="暂无待结算比赛">
+      <el-table class="rating-desktop-table" :data="pending" v-loading="loading" empty-text="暂无待结算比赛">
         <el-table-column label="比赛" min-width="220">
           <template #default="scope">
             <router-link class="contest-link" :to="'/contest/' + scope.row.cid">{{ scope.row.title }}</router-link>
@@ -446,6 +526,36 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="rating-mobile-list" v-loading="loading">
+        <el-empty v-if="!loading && !pending.length" description="暂无待结算比赛" :image-size="72" />
+        <article v-for="row in pending" :key="`pending-${row.cid}`" class="rating-mobile-row">
+          <div class="rating-mobile-head">
+            <router-link class="contest-link" :to="'/contest/' + row.cid">{{ row.title }}</router-link>
+            <el-tag v-if="row.pendingJudgementCount" type="warning" effect="dark">
+              待测 {{ row.pendingJudgementCount }}
+            </el-tag>
+            <el-tag v-else type="success" effect="plain">可结算</el-tag>
+          </div>
+          <div class="rating-mobile-sub">{{ row.start }}</div>
+          <dl class="rating-mobile-meta">
+            <div><dt>提交人数</dt><dd>{{ row.submittedUserCount || 0 }}</dd></div>
+            <div><dt>待测</dt><dd>{{ row.pendingJudgementCount || 0 }}</dd></div>
+          </dl>
+          <div v-if="ratingPendingJudgementDetail(row)" class="rating-mobile-message">
+            {{ ratingPendingJudgementDetail(row) }}
+          </div>
+          <div class="rating-mobile-actions">
+            <el-button size="small" plain :loading="previewingCid === row.cid" @click="previewPendingContest(row)">预览</el-button>
+            <el-button size="small" type="primary" :loading="settlingCid === row.cid"
+              :disabled="!!row.pendingJudgementCount" @click="settlePendingContest(row)">
+              结算
+            </el-button>
+            <el-button size="small" plain @click="$router.push({ path: '/contest/' + row.cid, query: { tab: 'manageC' } })">
+              管理
+            </el-button>
+          </div>
+        </article>
+      </div>
     </section>
 
     <section class="panel" v-if="sampleInsufficient.length || stats.sampleInsufficientContestCount">

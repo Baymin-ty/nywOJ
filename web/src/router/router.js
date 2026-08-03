@@ -156,6 +156,10 @@ const isPublicUserProfileRoute = (to) =>
 
 const router = createRouter({
     history: createWebHistory(),
+    scrollBehavior(to, from, savedPosition) {
+        if (savedPosition) return savedPosition;
+        return { left: 0, top: 0 };
+    },
     routes: [{
         meta: {
             title: '可爱兔兔',

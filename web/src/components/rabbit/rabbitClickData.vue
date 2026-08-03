@@ -6,8 +6,8 @@
           点击数统计
         </div>
       </template>
-      <div id="clickCnt" style="max-width:1000px; margin: 0 auto;" :style="{ width: '100%', height: '300px' }"></div>
-      <div id="userCnt" style="max-width:1000px; margin: 0 auto;" :style="{ width: '100%', height: '300px' }"></div>
+      <div id="clickCnt" ref="clickCnt" style="max-width:1000px; margin: 0 auto;" :style="{ width: '100%', height: '300px' }"></div>
+      <div id="userCnt" ref="userCnt" style="max-width:1000px; margin: 0 auto;" :style="{ width: '100%', height: '300px' }"></div>
     </el-card>
   </div>
 </template>
@@ -23,7 +23,32 @@ export default {
       date: [],
       clickCnt: [],
       userCnt: [],
+      clickChart: null,
+      userChart: null,
+      resizeFrame: null,
+      isUnmounting: false,
     }
+  },
+  methods: {
+    resizeCharts() {
+      if (this.isUnmounting) return;
+      if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = requestAnimationFrame(() => {
+        this.resizeFrame = null;
+        if (this.isUnmounting) return;
+        [this.clickChart, this.userChart].forEach((instance) => {
+          if (!instance || (instance.isDisposed && instance.isDisposed())) return;
+          const dom = instance.getDom && instance.getDom();
+          if (!dom || !dom.isConnected || !dom.offsetWidth || !dom.offsetHeight) return;
+          try {
+            instance.resize({ animation: { duration: 0 } });
+          } catch (_) {
+            // A route change or viewport rotation can invalidate an ECharts
+            // layout between frames. The next visible resize will retry.
+          }
+        });
+      });
+    },
   },
   async mounted() {
     await axios.post('/api/rabbit/getClickData').then(res => {
@@ -37,8 +62,9 @@ export default {
     }).catch(err => {
       this.$message.error('获取统计信息失败' + err.message);
     });
-    let clickCnt = chart.init(document.getElementById("clickCnt"));
-    clickCnt.setOption({
+    if (this.isUnmounting || !this.$refs.clickCnt || !this.$refs.userCnt) return;
+    this.clickChart = chart.init(this.$refs.clickCnt);
+    this.clickChart.setOption({
       grid: {
         left: 10,
         top: 60,
@@ -83,8 +109,8 @@ export default {
         },
       ]
     });
-    let userCnt = chart.init(document.getElementById("userCnt"));
-    userCnt.setOption({
+    this.userChart = chart.init(this.$refs.userCnt);
+    this.userChart.setOption({
       grid: {
         left: 10,
         top: 60,
@@ -129,7 +155,17 @@ export default {
         }
       ]
     });
-    window.onresize = () => { clickCnt.resize(), userCnt.resize() };
+    window.addEventListener('resize', this.resizeCharts);
+  },
+  beforeUnmount() {
+    this.isUnmounting = true;
+    window.removeEventListener('resize', this.resizeCharts);
+    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+    this.resizeFrame = null;
+    if (this.clickChart && (!this.clickChart.isDisposed || !this.clickChart.isDisposed())) this.clickChart.dispose();
+    if (this.userChart && (!this.userChart.isDisposed || !this.userChart.isDisposed())) this.userChart.dispose();
+    this.clickChart = null;
+    this.userChart = null;
   },
 }
 </script>

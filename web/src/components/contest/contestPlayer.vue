@@ -162,7 +162,21 @@ export default {
   }
 
   .card-header :deep(.el-input) {
-    width: min(100%, 240px) !important;
+    grid-column: 1 / -1;
+    width: 100% !important;
+  }
+
+  .card-header :deep(.el-button-group) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .card-header :deep(.el-button-group .el-button) {
+    width: 100%;
+    margin-left: 0;
+    border-radius: 6px;
   }
 }
 </style>

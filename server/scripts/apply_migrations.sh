@@ -22,6 +22,13 @@ if [ ! -f config.json ]; then
   exit 1
 fi
 
+# MariaDB 新版 dump 会写入仅 MariaDB 客户端认识的 sandbox mode 指令；
+# GitHub runner 通常使用 MySQL 客户端，遇到该指令会报 Unknown command 错误。
+if grep -Fq 'enable the sandbox mode' db/schema.sql; then
+  echo "db/schema.sql 含 MariaDB 专用 sandbox mode 头，无法由 MySQL 客户端导入" >&2
+  exit 1
+fi
+
 # 从 config.json 读连接信息（允许 DB_* 环境变量覆盖）
 read_cfg() { node -e "process.stdout.write(String((require('./config.json').DB||{})['$1']||''))"; }
 DB_HOST="${DB_HOST:-$(read_cfg host)}"

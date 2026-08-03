@@ -50,7 +50,7 @@ CI 建库还需一步种子（`scripts/ci_seed.js`）：
 ```bash
 cd server
 mysqldump --no-data --skip-comments --no-tablespaces --compact <DB> \
-  | sed -E 's/CREATE TABLE `/CREATE TABLE IF NOT EXISTS `/; s/ AUTO_INCREMENT=[0-9]+//' \
+  | sed -E '/enable the sandbox mode/d; s/CREATE TABLE `/CREATE TABLE IF NOT EXISTS `/; s/ AUTO_INCREMENT=[0-9]+//' \
   > /tmp/schema.body.sql
 # 手动把 3 个 collation 归一到 utf8mb4_general_ci，套上 FOREIGN_KEY_CHECKS=0/1，加文件头
 ```

@@ -9,13 +9,13 @@
 <body>
 <header>
   <div class="brand">
-    <span class="logo">🧪</span>
+    <span class="logo" aria-hidden="true">🧪</span>
     <div>
       <h1>教学沙箱 <span class="sub">Linux Sandbox Lab</span></h1>
       <div class="tagline">namespaces · cgroups v2 · seccomp · rlimits · pivot_root</div>
     </div>
   </div>
-  <div class="badges">
+  <div class="badges" role="status" aria-live="polite" aria-atomic="true">
     <span id="judge" class="badge judge hidden"></span>
     <span id="verdict" class="badge verdict idle">待运行</span>
   </div>
@@ -23,7 +23,7 @@
 
 <main>
   <!-- ===== 左：编辑与控制 ===== -->
-  <section class="left">
+  <section class="left" aria-label="代码与沙箱控制">
     <div class="row two">
       <label class="field">语言
         <select id="language">
@@ -49,9 +49,10 @@
       </label>
     </div>
 
+    <label class="sr-only" for="source">源代码</label>
     <div class="editor">
-      <div class="gutter" id="gutter"></div>
-      <textarea id="source" spellcheck="false" wrap="off" autocomplete="off"></textarea>
+      <div class="gutter" id="gutter" aria-hidden="true"></div>
+      <textarea id="source" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" aria-label="源代码"></textarea>
     </div>
 
     <details class="card io">
@@ -90,55 +91,56 @@
       </div>
     </details>
 
-    <button id="run">▶ 运行</button>
+    <button id="run" type="button">▶ 运行</button>
 
-    <div class="verdict-card" id="verdict-card"></div>
+    <div class="verdict-card" id="verdict-card" role="status" aria-live="polite"></div>
 
     <div class="card output">
       <div class="card-head">程序输出 <span class="muted">stdout / stderr</span></div>
-      <pre id="output"></pre>
+      <pre id="output" role="log" aria-live="polite" aria-atomic="false" tabindex="0"></pre>
     </div>
   </section>
 
   <!-- ===== 右：可视化 ===== -->
-  <section class="right">
-    <nav class="tabs">
-      <button class="tab active" data-tab="timeline">① 搭建步骤</button>
-      <button class="tab" data-tab="syscalls">② 系统调用</button>
-      <button class="tab" data-tab="resources">③ 资源监控</button>
-      <button class="tab" data-tab="fs">④ 隔离视图</button>
+  <section class="right" aria-label="沙箱运行可视化">
+    <nav class="tabs" role="tablist" aria-label="可视化视图">
+      <button id="tab-timeline" type="button" role="tab" aria-selected="true" aria-controls="panel-timeline" class="tab active" data-tab="timeline">① 搭建步骤</button>
+      <button id="tab-syscalls" type="button" role="tab" aria-selected="false" aria-controls="panel-syscalls" class="tab" data-tab="syscalls">② 系统调用</button>
+      <button id="tab-resources" type="button" role="tab" aria-selected="false" aria-controls="panel-resources" class="tab" data-tab="resources">③ 资源监控</button>
+      <button id="tab-fs" type="button" role="tab" aria-selected="false" aria-controls="panel-fs" class="tab" data-tab="fs">④ 隔离视图</button>
     </nav>
 
     <!-- 时间线 -->
-    <div class="panel active" id="panel-timeline">
+    <div class="panel active" id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" aria-hidden="false" tabindex="0">
       <div class="legend" id="legend"></div>
-      <ol id="timeline"></ol>
+      <ol id="timeline" aria-live="polite" aria-label="沙箱搭建步骤"></ol>
     </div>
 
     <!-- syscalls -->
-    <div class="panel" id="panel-syscalls">
+    <div class="panel" id="panel-syscalls" role="tabpanel" aria-labelledby="tab-syscalls" aria-hidden="true" tabindex="0">
       <p class="hint">仅「syscall 追踪」开启时有数据。下表按 syscall 聚合计数；红色 = 危险（被策略关注）。</p>
-      <input id="sc-filter" class="filter" placeholder="过滤 syscall 名…" />
+      <label class="sr-only" for="sc-filter">过滤系统调用</label>
+      <input id="sc-filter" class="filter" type="search" autocomplete="off" placeholder="过滤 syscall 名…" />
       <div class="sc-wrap">
-        <table class="sc-table"><thead><tr><th>syscall</th><th>nr</th><th>次数</th><th>状态</th></tr></thead>
+        <table class="sc-table"><caption class="sr-only">系统调用统计</caption><thead><tr><th scope="col">syscall</th><th scope="col">nr</th><th scope="col">次数</th><th scope="col">状态</th></tr></thead>
           <tbody id="sc-tbody"></tbody></table>
       </div>
-      <details class="card"><summary>原始调用流</summary><div id="sc-stream" class="sc-stream"></div></details>
+      <details class="card"><summary>原始调用流</summary><div id="sc-stream" class="sc-stream" role="log" aria-live="polite"></div></details>
     </div>
 
     <!-- 资源 -->
-    <div class="panel" id="panel-resources">
+    <div class="panel" id="panel-resources" role="tabpanel" aria-labelledby="tab-resources" aria-hidden="true" tabindex="0">
       <div class="gauges">
         <div class="gauge"><span class="g-label">内存峰值</span><b id="g-mem">0</b><span class="g-sub" id="g-mem-sub">/ — KiB</span><div class="bar"><i id="g-mem-bar"></i></div></div>
         <div class="gauge"><span class="g-label">CPU 时间</span><b id="g-cpu">0</b><span class="g-sub" id="g-cpu-sub">/ — ms</span><div class="bar"><i id="g-cpu-bar"></i></div></div>
         <div class="gauge"><span class="g-label">进程数</span><b id="g-procs">0</b><span class="g-sub" id="g-procs-sub">/ —</span><div class="bar"><i id="g-procs-bar"></i></div></div>
       </div>
-      <canvas id="chart" width="680" height="260"></canvas>
+      <canvas id="chart" width="680" height="260" role="img" aria-label="内存和 CPU 使用率随时间变化图">内存和 CPU 使用率随时间变化图。</canvas>
       <p class="hint"><span class="dot mem"></span>内存（占限额%） <span class="dot cpu"></span>CPU（占限额%） — 来自 supervisor 周期读 cgroup。</p>
     </div>
 
     <!-- 隔离视图 -->
-    <div class="panel" id="panel-fs">
+    <div class="panel" id="panel-fs" role="tabpanel" aria-labelledby="tab-fs" aria-hidden="true" tabindex="0">
       <p class="hint">下面是被测程序 <b>真实看到</b> 的世界（execve 前从沙箱内采集）。</p>
       <div id="fs-empty" class="empty">运行一次（开启命名空间隔离）后显示。</div>
       <div id="fs-body" class="hidden">
@@ -169,5 +171,56 @@
 </main>
 
 <script src="/app.js"></script>
+<script>
+(() => {
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const selectTab = (activeTab) => {
+    tabs.forEach((tab) => {
+      const selected = tab === activeTab;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      if (panel) panel.setAttribute('aria-hidden', String(!selected));
+    });
+  };
+
+  tabs.forEach((tab, index) => {
+    tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      let nextIndex = index;
+      if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+      if (event.key === 'Home') nextIndex = 0;
+      if (event.key === 'End') nextIndex = tabs.length - 1;
+      tabs[nextIndex].focus();
+      tabs[nextIndex].click();
+    });
+  });
+
+  const enhanceTimelineItem = (item) => {
+    if (!(item instanceof HTMLElement) || item.dataset.a11yReady) return;
+    item.dataset.a11yReady = 'true';
+    item.tabIndex = 0;
+    item.setAttribute('role', 'button');
+    item.setAttribute('aria-expanded', String(item.classList.contains('open')));
+    item.addEventListener('click', () => {
+      item.setAttribute('aria-expanded', String(item.classList.contains('open')));
+    });
+    item.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      item.click();
+    });
+  };
+
+  const timeline = document.getElementById('timeline');
+  new MutationObserver((records) => {
+    records.forEach((record) => record.addedNodes.forEach(enhanceTimelineItem));
+  }).observe(timeline, { childList: true });
+})();
+</script>
 </body>
 </html>

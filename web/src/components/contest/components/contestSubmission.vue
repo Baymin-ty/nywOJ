@@ -28,7 +28,7 @@
       </el-button>
     </el-button-group>
   </div>
-  <el-table ref="table" :data="submissionList" :header-cell-style="{ textAlign: 'center' }"
+  <el-table ref="table" class="contest-submission-table" :data="submissionList" :header-cell-style="{ textAlign: 'center' }"
     :cell-style="cellStyle" :row-class-name="tableRowClassName" v-loading="!finished"
     @selection-change="onSelectionChange">
     <el-table-column v-if="canBulkRejudge" type="selection" width="46" fixed />
@@ -79,6 +79,45 @@
     <el-table-column prop="submitTime" label="提交时间" min-width="16%" />
     <el-table-column prop="machine" label="评测机" min-width="10%" />
   </el-table>
+
+  <div class="mobile-contest-submissions" v-loading="!finished">
+    <article v-for="submission in submissionList" :key="submission.sid" class="mobile-contest-submission-card">
+      <div class="mobile-submission-head" :class="{ 'with-selection': canBulkRejudge }">
+        <el-checkbox
+          v-if="canBulkRejudge"
+          :model-value="selectedSids.includes(submission.sid)"
+          @change="toggleMobileSelection(submission, $event)"
+        />
+        <router-link
+          class="mobile-submission-result"
+          :style="{ color: resultColor(submission.judgeResult) }"
+          :to="{ path: '/submission/' + submission.sid, query: { isContest: true } }"
+        >
+          {{ submission.judgeResult || '等待评测' }}
+        </router-link>
+        <strong :style="{ color: scoreColorFor(submission.score) }">{{ submission.score ?? 0 }} 分</strong>
+      </div>
+      <div class="mobile-submission-title">
+        <span>#{{ submission.sid }}</span>
+        <router-link class="rlink" :to="'/contest/' + cid + '/problem/' + submission.idx">
+          {{ submission.title }}
+        </router-link>
+      </div>
+      <div class="mobile-submission-grid">
+        <span>提交者</span>
+        <router-link class="rlink" :to="'/user/' + submission.uid">{{ submission.name }}</router-link>
+        <span>资源</span>
+        <strong>{{ submission.time || 0 }} ms / {{ submission.memory || 0 }}</strong>
+        <span>语言</span>
+        <strong>{{ languageLabel(submission) }}</strong>
+        <span>提交时间</span>
+        <strong>{{ submission.submitTime || '-' }}</strong>
+        <span v-if="submission.machine">评测机</span>
+        <strong v-if="submission.machine">{{ submission.machine }}</strong>
+      </div>
+    </article>
+    <el-empty v-if="finished && !submissionList.length" description="暂无提交记录" />
+  </div>
 </template>
 
 <script>
@@ -156,6 +195,23 @@ export default {
         this.$message.error('批量重测失败' + err.message);
       });
     },
+    toggleMobileSelection(row, checked) {
+      const selected = new Set(this.selectedSids);
+      if (checked) selected.add(row.sid);
+      else selected.delete(row.sid);
+      this.selectedSids = [...selected];
+    },
+    resultColor(result) {
+      return resColor[result] || '#606266';
+    },
+    scoreColorFor(score) {
+      return scoreColor[Math.floor((Number(score) || 0) / 10)] || '#606266';
+    },
+    languageLabel(row) {
+      if (row.lang == null) return `答案 / ${row.codeLength || 0} B`;
+      const lang = this.$store.state.langList[row.lang];
+      return `${lang ? lang.des : row.lang} / ${row.codeLength || 0} B`;
+    },
     handleCurrentChange(val) {
       this.currentPage = val;
       this.all();
@@ -200,6 +256,10 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.mobile-contest-submissions {
+  display: none;
 }
 
 .bulk-rejudge-btn {
@@ -264,6 +324,94 @@ export default {
     width: 100%;
     justify-content: center;
     flex-wrap: wrap;
+  }
+
+  .header .el-button {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+
+  .contest-submission-table {
+    display: none;
+  }
+
+  .mobile-contest-submissions {
+    display: grid;
+    gap: 9px;
+    min-height: 80px;
+  }
+
+  .mobile-contest-submission-card {
+    padding: 12px;
+    border: 1px solid #e6e9ef;
+    border-radius: 10px;
+    background: #fff;
+    text-align: left;
+    box-shadow: 0 3px 10px rgb(15 23 42 / 3%);
+  }
+
+  .mobile-submission-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .mobile-submission-head.with-selection {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .mobile-submission-result {
+    overflow: hidden;
+    font-weight: 700;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-submission-head strong {
+    font-size: 13px;
+  }
+
+  .mobile-submission-title {
+    display: flex;
+    gap: 7px;
+    margin-top: 9px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+
+  .mobile-submission-title > span {
+    color: #909399;
+  }
+
+  .mobile-submission-title .rlink {
+    overflow: hidden;
+    color: #303133;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-submission-grid {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid #f0f2f5;
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-submission-grid strong,
+  .mobile-submission-grid .rlink {
+    min-width: 0;
+    overflow: hidden;
+    color: #606266;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 </style>

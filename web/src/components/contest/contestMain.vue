@@ -872,6 +872,10 @@ export default {
           this.viewAuth = res.data.data.auth.view;
           this.hackAuth = !!res.data.data.auth.hack;
           this.viewHacksAuth = !!res.data.data.auth.viewHacks;
+          if (!this.isTabAvailable(this.activeName)) {
+            this.activeName = 'main';
+            this.switchTab('main');
+          }
           this.tmpInfo = JSON.parse(JSON.stringify(this.contestInfo));
           this.initRulesFromConfig(this.contestInfo.config);
           this.frushPercentage();
@@ -888,6 +892,16 @@ export default {
         this.$message.error(this.apiErrorMessage(err, '加载比赛失败'));
         this.contestInfo.description = "# 加载比赛失败";
       });
+    },
+    isTabAvailable(tab) {
+      if (tab === 'main') return true;
+      if (tab === 'problemList' || tab === 'submission') return this.joinAuth || this.viewAuth;
+      if (tab === 'rank') return this.viewAuth;
+      if (tab === 'team') return this.teamModeOn && (!!this.$store.state.uid || this.canManage);
+      if (tab === 'hack') return this.contestInfo.format === 'cf' && (this.hackAuth || this.viewHacksAuth);
+      if (tab === 'clar') return this.joinAuth || this.viewAuth || this.canManage;
+      if (tab === 'manageC' || tab === 'manageP' || tab === 'collaborators') return this.canManage;
+      return false;
     },
     switchTab(tab) {
       let url = location.pathname;
@@ -1180,6 +1194,24 @@ export default {
 
   .manage-editor-col {
     margin-bottom: 12px;
+  }
+
+  .el-form-item {
+    height: auto;
+    min-height: 44px;
+  }
+
+  :deep(.el-form-item__label) {
+    height: auto;
+    padding-top: 8px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+
+  :deep(.el-form-item__content) {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px 0;
   }
 
   .contest-meta :deep(.el-descriptions__table tbody tr) {

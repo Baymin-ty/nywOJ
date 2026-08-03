@@ -24,7 +24,7 @@
         </el-button>
       </el-button-group>
     </div>
-    <el-table :data="homeworkList" :header-cell-style="{ textAlign: 'center' }"
+    <el-table class="desktop-homework-table" :data="homeworkList" :header-cell-style="{ textAlign: 'center' }"
         :cell-style="cellStyle" empty-text="暂无作业" v-loading="!finished">
         <el-table-column prop="cid" label="#" min-width="5%" />
         <el-table-column prop="title" label="标题" min-width="28%">
@@ -66,6 +66,33 @@
           </template>
         </el-table-column>
       </el-table>
+
+    <div class="mobile-homework-list" v-loading="!finished">
+      <router-link
+        v-for="homework in homeworkList"
+        :key="homework.cid"
+        class="mobile-homework-card"
+        :to="'/contest/' + homework.cid"
+      >
+        <div class="mobile-homework-head">
+          <div class="mobile-homework-title">
+            <span class="mobile-homework-id">#{{ homework.cid }}</span>
+            <strong>{{ homework.title }}</strong>
+          </div>
+          <el-tag size="small" :type="tagType[homework.status]">
+            {{ statusText(homework.status) }}
+          </el-tag>
+        </div>
+        <div class="mobile-homework-meta">
+          <span class="meta-wide"><el-icon><Clock /></el-icon>{{ homework.start }}</span>
+          <span>{{ homework.length }} 分钟</span>
+          <span>{{ homework.isPublic ? '公开' : '私有' }}</span>
+          <span><el-icon><UserFilled /></el-icon>{{ homework.playerCnt || 0 }} 人参与</span>
+          <span class="meta-wide">发布者：{{ homework.hostName || homework.host }}</span>
+        </div>
+      </router-link>
+      <el-empty v-if="finished && !homeworkList.length" description="暂无作业" />
+    </div>
   </div>
 </template>
 
@@ -160,6 +187,10 @@ export default {
   white-space: nowrap;
 }
 
+.mobile-homework-list {
+  display: none;
+}
+
 #picon {
   vertical-align: -2px;
 }
@@ -170,14 +201,97 @@ export default {
   }
 
   .sub-header {
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 10px;
   }
 
   .sub-header :deep(.el-pagination) {
+    grid-column: 1 / -1;
+    grid-row: 2;
     width: 100%;
     justify-content: center;
     flex-wrap: wrap;
+  }
+
+  .sub-header .el-button-group {
+    justify-self: end;
+  }
+
+  .sub-header .el-button {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+
+  .desktop-homework-table {
+    display: none;
+  }
+
+  .mobile-homework-list {
+    display: grid;
+    gap: 10px;
+    min-height: 80px;
+    text-align: left;
+  }
+
+  .mobile-homework-card {
+    display: block;
+    padding: 12px;
+    border: 1px solid #e7eaf0;
+    border-radius: 10px;
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+    box-shadow: 0 3px 10px rgb(15 23 42 / 3%);
+  }
+
+  .mobile-homework-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mobile-homework-title {
+    min-width: 0;
+    color: #303133;
+    line-height: 1.45;
+  }
+
+  .mobile-homework-title strong {
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-homework-id {
+    margin-right: 7px;
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-homework-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 12px;
+    margin-top: 11px;
+    padding-top: 10px;
+    border-top: 1px solid #f0f2f5;
+    color: #70757f;
+    font-size: 12px;
+  }
+
+  .mobile-homework-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .mobile-homework-meta .meta-wide {
+    grid-column: 1 / -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 </style>

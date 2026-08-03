@@ -16,7 +16,7 @@
         <el-icon><Operation /></el-icon>
         标签目录
       </div>
-      <el-table :data="tags" v-loading="loading" empty-text="暂无目录标签">
+      <el-table class="desktop-tag-table" :data="tags" v-loading="loading" empty-text="暂无目录标签">
         <el-table-column label="名称" min-width="210">
           <template #default="scope">
             <div class="name-cell">
@@ -45,6 +45,29 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="mobile-tag-list" v-loading="loading">
+        <article v-for="tag in tags" :key="tag.id" class="mobile-tag-card">
+          <div class="mobile-tag-head">
+            <span class="swatch" :style="{ backgroundColor: tag.color }"></span>
+            <strong>{{ primaryName(tag) }}</strong>
+            <span>{{ tag.usage || 0 }} 次使用</span>
+          </div>
+          <div class="locale-list mobile-tag-locales">
+            <el-tag v-for="item in tag.localizedNames" :key="item.locale" size="small" effect="plain">
+              {{ item.locale }}: {{ item.name }}
+            </el-tag>
+          </div>
+          <div class="mobile-tag-foot">
+            <span>{{ tag.updateTime || '暂无更新时间' }}</span>
+            <el-button-group>
+              <el-button plain size="small" icon="Edit" @click="openEdit(tag)" />
+              <el-button plain size="small" type="danger" icon="Delete" @click="deleteTag(tag)" />
+            </el-button-group>
+          </div>
+        </article>
+        <el-empty v-if="!loading && !tags.length" description="暂无目录标签" />
+      </div>
     </section>
 
     <section class="panel">
@@ -52,7 +75,7 @@
         <el-icon><Grid /></el-icon>
         现有标签
       </div>
-      <el-table :data="uncataloguedTags" v-loading="loading" empty-text="所有已使用标签都在目录中">
+      <el-table class="desktop-tag-table" :data="uncataloguedTags" v-loading="loading" empty-text="所有已使用标签都在目录中">
         <el-table-column prop="name" label="名称" min-width="220" />
         <el-table-column prop="usage" label="使用" width="90" />
         <el-table-column label="操作" width="120">
@@ -61,6 +84,17 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="mobile-tag-list mobile-uncatalogued-list" v-loading="loading">
+        <article v-for="tag in uncataloguedTags" :key="tag.name" class="mobile-tag-card compact">
+          <div class="mobile-tag-head">
+            <strong>{{ tag.name }}</strong>
+            <span>{{ tag.usage || 0 }} 次使用</span>
+          </div>
+          <el-button plain size="small" icon="Plus" @click="openCreate(tag.name)">收录</el-button>
+        </article>
+        <el-empty v-if="!loading && !uncataloguedTags.length" description="所有已使用标签都在目录中" />
+      </div>
     </section>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑标签' : '新建标签'" width="min(620px, 92vw)">
@@ -316,6 +350,10 @@ h1 {
   align-items: center;
 }
 
+.mobile-tag-list {
+  display: none;
+}
+
 @media (max-width: 700px) {
   .page-head {
     align-items: flex-start;
@@ -342,6 +380,76 @@ h1 {
   .tag-form :deep(.el-form-item__content) {
     width: 100% !important;
     margin-left: 0 !important;
+  }
+
+  .head-actions .el-button {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+
+  .desktop-tag-table {
+    display: none;
+  }
+
+  .mobile-tag-list {
+    display: grid;
+    gap: 9px;
+    padding: 10px;
+    min-height: 70px;
+  }
+
+  .mobile-tag-card {
+    padding: 11px;
+    border: 1px solid #e7eaf0;
+    border-radius: 9px;
+    background: #fff;
+  }
+
+  .mobile-tag-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .mobile-tag-head strong {
+    min-width: 0;
+    overflow: hidden;
+    color: #303133;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-tag-head > span:last-child {
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-tag-locales {
+    margin-top: 9px;
+  }
+
+  .mobile-tag-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid #f0f2f5;
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-tag-card.compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .mobile-tag-card.compact .mobile-tag-head {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 </style>

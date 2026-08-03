@@ -91,34 +91,63 @@ export default {
 }
 
 @media (max-width: 768px) {
+  .user-edit-page {
+    padding: 0;
+  }
+
   .user-edit-tabs {
     display: block;
   }
 
   .user-edit-tabs :deep(.el-tabs__header.is-left) {
     float: none;
-    margin: 0 0 12px;
+    width: 100%;
+    margin: 0 0 14px;
+    padding: 4px;
+    box-sizing: border-box;
+    background: #eef1f5;
+    border-radius: 10px;
   }
 
   .user-edit-tabs :deep(.el-tabs__nav-wrap.is-left) {
     height: auto;
   }
 
+  .user-edit-tabs :deep(.el-tabs__nav-wrap.is-left::after) {
+    display: none;
+  }
+
   .user-edit-tabs :deep(.el-tabs__nav-scroll) {
-    overflow-x: auto;
-    scrollbar-width: thin;
+    overflow: visible;
   }
 
   .user-edit-tabs :deep(.el-tabs__nav.is-left) {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     float: none;
-    white-space: nowrap;
+    width: 100%;
+    transform: none !important;
   }
 
   .user-edit-tabs :deep(.el-tabs__item.is-left) {
-    flex: 0 0 auto;
     justify-content: center;
-    padding: 0 14px;
+    height: 34px;
+    padding: 0 4px;
+    border-radius: 7px;
+    color: #606266;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .user-edit-tabs :deep(.el-tabs__item.is-left .el-icon) {
+    display: none;
+  }
+
+  .user-edit-tabs :deep(.el-tabs__item.is-left.is-active) {
+    color: #2f80ed;
+    font-weight: 600;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(31, 45, 61, 0.1);
   }
 
   .user-edit-tabs :deep(.el-tabs__active-bar.is-left) {

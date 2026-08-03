@@ -130,6 +130,7 @@ export default {
 <style scoped>
 .role-editor-body {
   max-height: calc(100vh - 220px);
+  max-height: calc(100dvh - 220px);
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 4px;
@@ -151,6 +152,7 @@ export default {
   .role-editor-dialog :deep(.el-dialog) {
     width: calc(100vw - 24px) !important;
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     margin-top: 12px !important;
     display: flex;
     flex-direction: column;
@@ -172,6 +174,7 @@ export default {
 
   .role-editor-body {
     max-height: calc(100vh - 170px);
+    max-height: calc(100dvh - 170px);
     padding-right: 2px;
   }
 
@@ -181,7 +184,7 @@ export default {
 
   .role-editor-form :deep(.el-input__wrapper),
   .role-editor-form :deep(.el-select__wrapper) {
-    min-height: 40px;
+    min-height: 36px;
   }
 }
 
@@ -211,7 +214,7 @@ export default {
   }
 
   .role-editor-dialog :deep(.el-dialog__footer .el-button) {
-    min-height: 40px;
+    min-height: 32px;
     margin-left: 0;
   }
 }
@@ -223,6 +226,7 @@ export default {
   .role-editor-dialog .el-dialog {
     width: calc(100vw - 24px) !important;
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     margin-top: 12px !important;
     display: flex;
     flex-direction: column;
@@ -250,7 +254,7 @@ export default {
   }
 
   .role-editor-dialog .el-dialog__footer .el-button {
-    min-height: 40px;
+    min-height: 32px;
     margin-left: 0;
   }
 }

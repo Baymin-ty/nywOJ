@@ -73,7 +73,7 @@
           </el-button>
         </el-button-group>
       </div>
-      <el-table :data="problemList" :header-cell-style="{ textAlign: 'center' }" :cell-style="cellStyle"
+      <el-table class="desktop-problem-table" :data="problemList" :header-cell-style="{ textAlign: 'center' }" :cell-style="cellStyle"
         empty-text="暂无题目" v-loading="!finished">
         <el-table-column prop="pid" label="#" width="100px" />
         <el-table-column prop="title" width="auto">
@@ -132,6 +132,45 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="mobile-problem-list" v-loading="!finished">
+        <el-empty v-if="finished && problemList.length === 0" description="暂无题目" :image-size="64" />
+        <article v-for="problem in problemList" :key="problem.pid" class="mobile-problem-card">
+          <div class="mobile-problem-head">
+            <span class="mobile-problem-id">#{{ problem.pid }}</span>
+            <router-link class="rlink mobile-problem-title" :to="'/problem/' + problem.pid">
+              {{ problem.title }}
+            </router-link>
+            <el-icon v-if="!problem.isPublic" class="mobile-private-icon"><Hide /></el-icon>
+          </div>
+          <div v-if="tagVisible && problem.tags && problem.tags.length" class="mobile-problem-tags">
+            <el-tag
+              v-for="tag in problem.tags"
+              :key="tag"
+              size="small"
+              type="info"
+              :color="getTagColor(tag)"
+              @click="queryTag(tag)"
+            >
+              <span class="mobile-tag-text">{{ tag }}</span>
+            </el-tag>
+          </div>
+          <div class="mobile-problem-meta">
+            <button
+              type="button"
+              class="mobile-level-pill"
+              :style="{ background: levels[problem.level]?.color || '#909399' }"
+              @click="filter.level = problem.level, all()"
+            >
+              {{ levels[problem.level]?.label || '未知难度' }}
+            </button>
+            <span>{{ problem.acCnt || 0 }} / {{ problem.submitCnt || 0 }} AC</span>
+            <router-link class="rlink mobile-publisher" :to="'/user/' + problem.publisherUid">
+              {{ problem.publisher }}
+            </router-link>
+          </div>
+        </article>
+      </div>
 
       <el-dialog v-model="importDialogVisible" title="导入题目预览" width="min(720px, 92vw)"
         :close-on-click-modal="!importLoading" :close-on-press-escape="!importLoading">
@@ -557,6 +596,10 @@ export default {
   margin-right: 15px;
 }
 
+.mobile-problem-list {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .problem-page {
     width: 100%;
@@ -600,6 +643,108 @@ export default {
     justify-content: center;
   }
 
+  .filter-actions :deep(.el-button) {
+    min-height: 32px;
+    padding: 6px 12px;
+  }
+
+  .filter-row :deep(.el-form--inline) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .filter-row :deep(.el-form-item:nth-child(5)) {
+    grid-column: 1 / -1;
+  }
+
+  .desktop-problem-table {
+    display: none;
+  }
+
+  .mobile-problem-list {
+    display: grid;
+    gap: 8px;
+    text-align: left;
+  }
+
+  .mobile-problem-card {
+    min-width: 0;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid #e8ebf0;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(31, 45, 61, 0.04);
+  }
+
+  .mobile-problem-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: start;
+  }
+
+  .mobile-problem-id {
+    padding-top: 2px;
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-problem-title {
+    color: #303133;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-private-icon {
+    margin-top: 3px;
+    color: #909399;
+  }
+
+  .mobile-problem-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 8px 0 0 28px;
+  }
+
+  .mobile-problem-tags .el-tag {
+    height: 22px;
+    margin: 0;
+    border: 0;
+  }
+
+  .mobile-tag-text {
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .mobile-problem-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    align-items: center;
+    margin: 10px 0 0 28px;
+    color: #7b8494;
+    font-size: 12px;
+  }
+
+  .mobile-level-pill {
+    min-height: 24px;
+    padding: 3px 9px;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    border: 0;
+    border-radius: 999px;
+  }
+
+  .mobile-publisher {
+    margin-left: auto;
+    font-size: 12px;
+  }
+
   .title-container {
     align-items: flex-start;
     gap: 6px;
@@ -614,9 +759,14 @@ export default {
   }
 }
 
-@media (max-width: 480px) {
-  .filter-row :deep(.el-form) {
+@media (max-width: 360px) {
+  .filter-row :deep(.el-form),
+  .filter-row :deep(.el-form--inline) {
     grid-template-columns: 1fr;
+  }
+
+  .filter-row :deep(.el-form-item:nth-child(5)) {
+    grid-column: auto;
   }
 }
 </style>

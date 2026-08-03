@@ -279,7 +279,7 @@ export default {
 
   .collaborator-form :deep(.el-select__wrapper),
   .collaborator-form :deep(.el-input__wrapper) {
-    min-height: 40px;
+    min-height: 36px;
   }
 
   .collaborator-form :deep(.el-form-item:last-child .el-form-item__content) {
@@ -288,7 +288,7 @@ export default {
 
   .collaborator-form :deep(.el-form-item:last-child .el-button) {
     width: 100%;
-    min-height: 40px;
+    min-height: 32px;
   }
 }
 </style>

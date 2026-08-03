@@ -262,7 +262,7 @@ h1 {
   }
 
   .head-actions .el-button {
-    min-height: 44px;
+    min-height: 32px;
     margin-left: 0;
   }
 
@@ -292,18 +292,18 @@ h1 {
 
   .block-editor-row :deep(.el-input__wrapper),
   .block-editor-row :deep(.el-select__wrapper) {
-    min-height: 44px;
+    min-height: 36px;
   }
 
   .block-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(44px, 1fr));
+    grid-template-columns: repeat(3, minmax(36px, 1fr));
   }
 
   .block-actions .el-button {
     width: 100%;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: 36px;
+    min-height: 36px;
     border-radius: 8px;
   }
 

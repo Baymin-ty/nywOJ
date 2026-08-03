@@ -26,7 +26,7 @@
           </el-button-group>
         </div>
       </template>
-      <el-table :data="pasteList" height="600px" :header-cell-style="{ textAlign: 'center' }"
+      <el-table class="desktop-paste-table" :data="pasteList" height="600px" :header-cell-style="{ textAlign: 'center' }"
         :cell-style="{ textAlign: 'center' }" v-loading="!finished">
         <el-table-column prop="id" label="#" width="120px" />
         <el-table-column prop="mark" label="mark" width="150px" />
@@ -49,6 +49,27 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="mobile-paste-list" v-loading="!finished">
+        <router-link
+          v-for="paste in pasteList"
+          :key="paste.id"
+          class="mobile-paste-card"
+          :to="'/paste/' + paste.mark"
+        >
+          <div class="mobile-paste-head">
+            <span class="mobile-paste-id">#{{ paste.id }}</span>
+            <strong>{{ paste.title || '未命名剪贴板' }}</strong>
+            <el-icon v-if="!paste.isPublic" class="mobile-paste-private"><Hide /></el-icon>
+          </div>
+          <div class="mobile-paste-mark">{{ paste.mark }}</div>
+          <div class="mobile-paste-meta">
+            <span>{{ paste.publisher || '未知用户' }}</span>
+            <span>{{ paste.time }}</span>
+          </div>
+        </router-link>
+        <el-empty v-if="finished && !pasteList.length" description="暂无剪贴板" />
+      </div>
     </el-card>
   </div>
 </template>
@@ -132,6 +153,10 @@ export default {
   height: 20px;
 }
 
+.mobile-paste-list {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .box-card {
     margin: 0;
@@ -147,6 +172,73 @@ export default {
   .card-header :deep(.el-pagination) {
     width: 100%;
     justify-content: center;
+  }
+
+  .card-header .el-button {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+
+  .desktop-paste-table {
+    display: none;
+  }
+
+  .mobile-paste-list {
+    display: grid;
+    gap: 9px;
+    min-height: 80px;
+    text-align: left;
+  }
+
+  .mobile-paste-card {
+    display: block;
+    padding: 12px;
+    border: 1px solid #e7eaf0;
+    border-radius: 10px;
+    background: #fff;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .mobile-paste-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .mobile-paste-head strong {
+    overflow: hidden;
+    color: #303133;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-paste-id,
+  .mobile-paste-mark,
+  .mobile-paste-meta {
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-paste-private {
+    color: #e6a23c;
+  }
+
+  .mobile-paste-mark {
+    margin: 7px 0 10px;
+    overflow: hidden;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-paste-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 9px;
+    border-top: 1px solid #f0f2f5;
   }
 }
 </style>

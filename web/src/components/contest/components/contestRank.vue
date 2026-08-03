@@ -10,7 +10,7 @@
 
   <!-- 时间轴：拖动查看任意时刻榜单 -->
   <div class="timeline-bar">
-    <el-button circle size="small" color="#626aef" plain @click="all">
+    <el-button circle size="small" color="#626aef" plain aria-label="刷新排行榜" title="刷新排行榜" @click="all">
       <el-icon><Refresh /></el-icon>
     </el-button>
     <el-slider v-model="sliderSec" class="timeline-slider" :min="0" :max="meta.horizonSec || 0"
@@ -26,17 +26,17 @@
     </el-button>
   </div>
 
-  <el-table :data="rows" :header-cell-style="{ textAlign: 'center' }" :cell-style="CellStyle"
+  <el-table class="rank-table" :data="rows" :header-cell-style="{ textAlign: 'center' }" :cell-style="CellStyle"
     :row-style="{ height: '50px' }" :row-class-name="tableRowClassName" :cell-class-name="cellClassName"
     @cell-click="getExSubmission" v-loading="!finished">
-    <el-table-column fixed="left" max-width="10%" min-width="60px" label="#">
+    <el-table-column :fixed="isCompactRank ? false : 'left'" max-width="10%" min-width="60px" label="#">
       <template #default="scope">
         {{ scope.row.rank }}
       </template>
     </el-table-column>
-    <el-table-column :label="meta.teamMode ? '队伍' : '用户名'" fixed="left" max-width="15%" min-width="150px">
+    <el-table-column :label="meta.teamMode ? '队伍' : '用户名'" :fixed="isCompactRank ? false : 'left'" max-width="15%" min-width="150px">
       <template #default="scope">
-        <span class="player-name" @click.stop="openPlayerChart(scope.row)">{{ scope.row.user.name }}</span>
+        <button type="button" class="player-name" @click.stop="openPlayerChart(scope.row)">{{ scope.row.user.name }}</button>
         <el-tag v-if="scope.row.ghost" class="ghost-tag" size="small" effect="plain" type="info">ghost</el-tag>
         <el-tag v-else-if="scope.row.virtual" class="ghost-tag" size="small" effect="plain" type="warning">虚拟</el-tag>
         <div v-if="scope.row.members && scope.row.members.length" class="attach team-members-line">
@@ -44,7 +44,7 @@
         </div>
       </template>
     </el-table-column>
-    <el-table-column :label="isAcm ? '过题数' : isCf ? '得分' : '总分'" fixed="left" max-width="10%" min-width="100px">
+    <el-table-column :label="isAcm ? '过题数' : isCf ? '得分' : '总分'" :fixed="isCompactRank ? false : 'left'" max-width="10%" min-width="100px">
       <template #default="scope">
         <template v-if="isAcm">
           <div class="totScore" v-show="scope.row.submitted">{{ scope.row.solved }}</div>
@@ -146,7 +146,19 @@
   <!-- 选手 分数/排名 时间曲线 -->
   <el-dialog v-model="chartVisible" :title="chartTitle" width="min(900px, 92vw)" destroy-on-close
     @opened="renderPlayerChart" @closed="disposePlayerChart">
-    <div ref="playerChart" style="width: 100%; height: 420px;" v-loading="chartLoading"></div>
+    <div class="player-chart-shell" v-loading="chartLoading"
+      @mousemove.capture="onPlayerChartPointer" @mouseleave="hidePlayerChartTooltip">
+      <div ref="playerChart" class="player-chart"></div>
+      <template v-if="chartHover">
+        <div class="player-chart-pointer" :style="{ left: `${chartHover.x}px` }"></div>
+        <div class="player-chart-tooltip" :class="{ 'is-left': chartHover.placeLeft }"
+          :style="{ left: `${chartHover.x}px`, top: `${chartHover.y}px` }">
+          <div class="player-chart-tooltip-time">比赛时间：{{ fmtClock(chartHover.sec) }}</div>
+          <div><span class="chart-dot rank-dot"></span>排名：第 {{ chartHover.rank }} 名</div>
+          <div><span class="chart-dot score-dot"></span>{{ chartScoreLabel }}：{{ chartHover.score }}{{ chartScoreUnit }}</div>
+        </div>
+      </template>
+    </div>
   </el-dialog>
 
   <el-dialog v-if="dialogVisible" v-model="dialogVisible" title="提交记录" width="min(1300px, 94vw)" center
@@ -268,6 +280,9 @@ export default {
       chartUid: 0,
       chartData: null,
       chartInstance: null,
+      chartTimelinePoints: [],
+      chartHover: null,
+      isCompactRank: false,
       cid: 0,
       finished: false
     };
@@ -284,6 +299,12 @@ export default {
     },
     problemCount() {
       return Object.keys(this.problems || {}).length;
+    },
+    chartScoreLabel() {
+      return this.chartData && this.chartData.format === 'acm' ? '过题数' : '分数';
+    },
+    chartScoreUnit() {
+      return this.chartScoreLabel === '过题数' ? ' 题' : ' 分';
     },
     sliderMarks() {
       const marks = {};
@@ -332,6 +353,9 @@ export default {
     },
   },
   methods: {
+    syncViewport() {
+      this.isCompactRank = window.matchMedia('(max-width: 768px)').matches;
+    },
     fmtClock(sec) {
       const s = Math.max(0, Math.floor(Number(sec) || 0));
       const h = String(Math.floor(s / 3600)).padStart(2, '0');
@@ -411,6 +435,50 @@ export default {
         this.$message.error('获取选手曲线失败' + (err.message || ''));
       });
     },
+    playerChartPointAt(sec) {
+      const points = this.chartTimelinePoints;
+      if (!points.length) return null;
+      let left = 0;
+      let right = points.length - 1;
+      let selected = points[0];
+      while (left <= right) {
+        const middle = Math.floor((left + right) / 2);
+        if (points[middle].t <= sec) {
+          selected = points[middle];
+          left = middle + 1;
+        } else {
+          right = middle - 1;
+        }
+      }
+      return selected;
+    },
+    onPlayerChartPointer(event) {
+      const el = this.$refs.playerChart;
+      if (!el || !this.chartInstance || !this.chartTimelinePoints.length) return;
+      const rect = el.getBoundingClientRect();
+      const pixel = [event.clientX - rect.left, event.clientY - rect.top];
+      if (!this.chartInstance.containPixel({ gridIndex: 0 }, pixel)) {
+        this.chartHover = null;
+        return;
+      }
+      const value = this.chartInstance.convertFromPixel({ xAxisIndex: 0 }, pixel[0]);
+      if (!Number.isFinite(value)) return;
+      const horizonSec = Number(this.chartData && this.chartData.horizonSec) || 0;
+      const sec = Math.max(0, Math.min(value, horizonSec));
+      const point = this.playerChartPointAt(sec);
+      if (!point) return;
+      this.chartHover = {
+        x: pixel[0],
+        y: Math.max(48, Math.min(pixel[1], rect.height - 92)),
+        placeLeft: pixel[0] > rect.width / 2,
+        sec,
+        rank: point.rank,
+        score: point.score,
+      };
+    },
+    hidePlayerChartTooltip() {
+      this.chartHover = null;
+    },
     renderPlayerChart() {
       const el = this.$refs.playerChart;
       if (!el || !this.chartData || !this.chartVisible) return;
@@ -421,19 +489,26 @@ export default {
         const pts = this.chartData.points || [];
         const playerCount = this.chartData.playerCount || 1;
         const scoreLabel = this.chartData.format === 'acm' ? '过题数' : '分数';
+        const horizonSec = Number(this.chartData.horizonSec) || 0;
+        const timelinePoints = pts.map(p => ({
+          t: Number(p.t) || 0,
+          rank: Number(p.rank) || 1,
+          score: Number(p.score) || 0,
+        }));
+        if (!timelinePoints.length || timelinePoints[0].t > 0) {
+          timelinePoints.unshift({ t: 0, rank: 1, score: 0 });
+        }
+        const lastPoint = timelinePoints[timelinePoints.length - 1];
+        if (lastPoint.t < horizonSec) {
+          timelinePoints.push({ ...lastPoint, t: horizonSec });
+        }
+        this.chartTimelinePoints = timelinePoints;
         this.chartInstance.setOption({
-          tooltip: {
-            trigger: 'axis',
-            formatter: (params) => {
-              const t = this.fmtClock(params[0].axisValue);
-              const lines = params.map(p => `${p.marker}${p.seriesName}: ${p.value[1]}`);
-              return `${t}<br/>${lines.join('<br/>')}`;
-            },
-          },
+          tooltip: { show: false },
           legend: { data: ['排名', scoreLabel] },
           grid: { left: 60, right: 60, top: 40, bottom: 40 },
           xAxis: {
-            type: 'value', min: 0, max: this.chartData.horizonSec || undefined,
+            type: 'value', min: 0, max: horizonSec || undefined,
             axisLabel: { formatter: (v) => this.fmtClock(v) },
             splitLine: { show: false },
           },
@@ -447,11 +522,11 @@ export default {
           series: [
             {
               name: '排名', type: 'line', step: 'end', yAxisIndex: 0, symbol: 'circle',
-              data: pts.map(p => [p.t, p.rank]), lineStyle: { width: 2 }, color: '#2f8f83',
+              data: timelinePoints.map(p => [p.t, p.rank]), lineStyle: { width: 2 }, color: '#2f8f83',
             },
             {
               name: scoreLabel, type: 'line', step: 'end', yAxisIndex: 1, symbol: 'circle',
-              data: pts.map(p => [p.t, p.score]), lineStyle: { width: 2 }, color: '#b03a2e',
+              data: timelinePoints.map(p => [p.t, p.score]), lineStyle: { width: 2 }, color: '#b03a2e',
             },
           ],
         });
@@ -461,6 +536,8 @@ export default {
       }
     },
     disposePlayerChart() {
+      this.chartHover = null;
+      this.chartTimelinePoints = [];
       try {
         if (this.chartInstance) { this.chartInstance.dispose(); this.chartInstance = null; }
       } catch (e) { this.chartInstance = null; }
@@ -632,9 +709,12 @@ export default {
   },
   mounted() {
     this.cid = this.$route.params.cid;
+    this.syncViewport();
+    window.addEventListener('resize', this.syncViewport);
     this.all();
   },
   beforeUnmount() {
+    window.removeEventListener('resize', this.syncViewport);
     clearTimeout(this.sliderDebounce);
     this.disposePlayerChart();
   },
@@ -676,9 +756,13 @@ export default {
 }
 
 .player-name {
+  padding: 0;
   cursor: pointer;
   color: var(--el-color-primary);
+  font: inherit;
   font-weight: 500;
+  background: transparent;
+  border: 0;
 }
 
 .ghost-tag {
@@ -801,6 +885,70 @@ export default {
   font-weight: 700;
 }
 
+.player-chart-shell {
+  position: relative;
+  width: 100%;
+  height: 420px;
+}
+
+.player-chart {
+  width: 100%;
+  height: 100%;
+}
+
+.player-chart-pointer {
+  position: absolute;
+  z-index: 2;
+  top: 40px;
+  bottom: 40px;
+  width: 1px;
+  background: #7b8491;
+  pointer-events: none;
+}
+
+.player-chart-tooltip {
+  position: absolute;
+  z-index: 3;
+  min-width: 152px;
+  padding: 9px 11px;
+  color: #303133;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dcdfe6;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(31, 38, 46, 0.16);
+  transform: translate(12px, -50%);
+  pointer-events: none;
+}
+
+.player-chart-tooltip.is-left {
+  transform: translate(calc(-100% - 12px), -50%);
+}
+
+.player-chart-tooltip-time {
+  margin-bottom: 2px;
+  color: #606266;
+  font-weight: 600;
+}
+
+.chart-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+}
+
+.rank-dot {
+  background: #2f8f83;
+}
+
+.score-dot {
+  background: #b03a2e;
+}
+
 @media (max-width: 768px) {
   .rank-rating-bar {
     flex-direction: column;
@@ -830,6 +978,14 @@ export default {
   .rank-pagination {
     flex-wrap: wrap;
     gap: 6px 0;
+  }
+
+  .rank-table {
+    max-width: 100%;
+  }
+
+  :deep(.rank-table .el-scrollbar__wrap) {
+    overscroll-behavior-x: contain;
   }
 
   .rating-change-meta {

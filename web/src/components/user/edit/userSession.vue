@@ -125,5 +125,43 @@ export default {
   .attach {
     overflow-wrap: anywhere;
   }
+
+  .user-session-edit > .el-row:first-child {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .user-session-edit > .el-row:first-child > .el-col {
+    width: auto;
+    max-width: none;
+  }
+
+  .user-session-edit > .el-row:first-child .el-button {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+
+  .user-session-edit :deep(.el-timeline-item .el-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: start;
+  }
+
+  .user-session-edit :deep(.el-timeline-item .el-col) {
+    width: auto;
+    max-width: none;
+  }
+
+  .user-session-edit :deep(.el-timeline-item .el-button) {
+    min-width: 64px;
+    margin-top: 0 !important;
+  }
+
+  .header {
+    font-size: 22px;
+  }
 }
 </style>

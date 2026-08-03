@@ -1705,6 +1705,15 @@ export default {
     justify-content: flex-start;
   }
 
+  .terminal-panel .panel-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .terminal-title {
+    width: 100%;
+  }
+
   .ide-term {
     height: 320px;
     flex: none;

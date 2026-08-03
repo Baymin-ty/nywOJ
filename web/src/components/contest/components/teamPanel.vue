@@ -71,7 +71,7 @@
           <el-button type="primary" @click="adminCreate">建队</el-button>
         </el-form-item>
       </el-form>
-      <el-table :data="teamList" v-loading="loading" empty-text="暂无队伍">
+      <el-table class="desktop-team-table" :data="teamList" v-loading="loading" empty-text="暂无队伍">
         <el-table-column prop="teamId" label="#" width="70" />
         <el-table-column prop="name" label="队名" min-width="150" />
         <el-table-column label="成员" min-width="240">
@@ -95,6 +95,35 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="mobile-team-list" v-loading="loading">
+        <article v-for="team in teamList" :key="team.teamId" class="mobile-team-card">
+          <header>
+            <div>
+              <div class="mobile-team-name">{{ team.name }}</div>
+              <div class="team-hint">队伍 #{{ team.teamId }} · {{ team.createTime }}</div>
+            </div>
+            <el-tag type="info" class="invite-code">{{ team.inviteCode }}</el-tag>
+          </header>
+          <div class="mobile-team-members">
+            <span class="team-hint">成员</span>
+            <div>
+              <el-tag v-for="member in team.members" :key="member.uid" class="team-member" effect="plain" size="small">
+                {{ member.name }}<template v-if="member.isCaptain">（队长）</template>
+              </el-tag>
+            </div>
+          </div>
+          <div class="mobile-team-actions">
+            <el-button plain @click="openEdit(team)">编辑</el-button>
+            <el-popconfirm title="确认移除该队伍及全部成员？" confirm-button-text="确认" cancel-button-text="取消"
+              @confirm="adminRemove(team.teamId)">
+              <template #reference>
+                <el-button type="danger" plain>移除</el-button>
+              </template>
+            </el-popconfirm>
+          </div>
+        </article>
+        <el-empty v-if="!loading && !teamList.length" description="暂无队伍" />
+      </div>
     </el-card>
     <el-dialog v-model="editVisible" title="编辑队伍" width="min(520px, 92vw)">
       <el-form label-width="70px">
@@ -323,6 +352,10 @@ export default {
   letter-spacing: 1px;
 }
 
+.mobile-team-list {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .team-row {
     align-items: flex-start;
@@ -347,6 +380,55 @@ export default {
 
   :deep(.el-dialog__body) {
     padding: 12px;
+  }
+
+  .desktop-team-table {
+    display: none;
+  }
+
+  .mobile-team-list {
+    display: grid;
+    gap: 10px;
+    min-height: 72px;
+  }
+
+  .mobile-team-card {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 10px;
+    text-align: left;
+  }
+
+  .mobile-team-card header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .mobile-team-name {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-team-members {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .mobile-team-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .mobile-team-actions :deep(.el-button) {
+    width: 100%;
+    margin-left: 0;
   }
 }
 </style>

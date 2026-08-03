@@ -203,6 +203,28 @@ pre {
     max-width: 100%;
   }
 
+  .user-audit-edit > .el-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .user-audit-edit > .el-row > .el-col {
+    flex: none;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .user-audit-edit > .el-row :deep(.el-pagination) {
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .header {
+    font-size: 22px;
+  }
+
   .attach {
     overflow-wrap: anywhere;
   }

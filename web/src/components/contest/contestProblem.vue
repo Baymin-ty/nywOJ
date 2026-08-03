@@ -1,6 +1,6 @@
 <template>
   <el-row class="contest-problem-page">
-    <el-col :xs="24" :sm="24" :md="17">
+    <el-col class="problem-main-col" :xs="24" :sm="24" :md="17">
       <el-card class="box-card" shadow="hover">
         <template #header>
           <div class="card-header">
@@ -8,7 +8,7 @@
           </div>
         </template>
         <div v-if="isSubmit">
-          <div style="margin: 10px;">
+          <div class="submit-language">
             选择语言：
             <el-select v-model="submitLang" placeholder="选择语言" style="width: 160px;">
               <el-option v-for="l in this.langList" :key="l.id" :label="l.des" :value="l.id" />
@@ -30,7 +30,7 @@
         <ProblemStatement v-show="!isSubmit" :description="problemInfo.description" :samples="samples" />
       </el-card>
     </el-col>
-    <el-col :xs="24" :sm="24" :md="7">
+    <el-col class="problem-side-col" :xs="24" :sm="24" :md="7">
       <el-card class="box-card" shadow="hover">
         <template #header>
           <div class="card-header">
@@ -49,7 +49,7 @@
           <el-descriptions-item label="发布时间"> {{ problemInfo.time }} </el-descriptions-item>
         </el-descriptions>
         <el-divider style="margin-top: 20px; margin-bottom: 20px;" />
-        <div style="text-align: center;">
+        <div class="problem-actions">
           <el-button v-if="!this.isSubmit" type="primary" @click="this.isSubmit = true">
             <el-icon class="el-icon--left">
               <Upload />
@@ -192,6 +192,33 @@ export default {
 @media (max-width: 768px) {
   .box-card {
     margin: 0 0 10px;
+  }
+
+  .problem-side-col {
+    order: -1;
+  }
+
+  .submit-language {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+    margin: 8px 0;
+  }
+
+  .submit-language .el-select {
+    width: 100% !important;
+  }
+
+  .problem-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .problem-actions .el-button {
+    flex: 1 1 calc(50% - 4px);
+    margin-left: 0;
   }
 
   .title {

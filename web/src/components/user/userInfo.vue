@@ -181,7 +181,7 @@
             <div class="card-title">{{ ratingHistoryTitle }}</div>
           </template>
           <div id="ratingTrend" class="rating-trend"></div>
-          <el-table :data="ratingHistory" size="small" :header-cell-style="{ textAlign: 'center' }"
+          <el-table class="desktop-rating-history" :data="ratingHistory" size="small" :header-cell-style="{ textAlign: 'center' }"
             :cell-style="{ textAlign: 'center' }" v-loading="ratingHistoryLoading">
             <el-table-column label="比赛" min-width="180">
               <template #default="scope">
@@ -201,6 +201,19 @@
               </template>
             </el-table-column>
           </el-table>
+          <div class="mobile-rating-history" v-loading="ratingHistoryLoading">
+            <article v-for="row in ratingHistory" :key="`${row.cid}-${row.start}`" class="mobile-rating-card">
+              <header>
+                <router-link class="contest-link" :to="'/contest/' + row.cid">{{ row.title }}</router-link>
+                <span :class="ratingDeltaClass(row.delta)">{{ signedDelta(row.delta) }}</span>
+              </header>
+              <div class="mobile-rating-meta">
+                <span>排名 #{{ row.rank }}</span>
+                <strong>{{ row.oldRating }} → {{ row.newRating }}</strong>
+                <span>{{ row.start }}</span>
+              </div>
+            </article>
+          </div>
           <div class="rating-history-actions" v-if="ratingMeta.historyHasMore">
             <el-button size="small" plain :loading="ratingHistoryLoading" @click="loadMoreRatingHistory">
               加载更多
@@ -241,6 +254,8 @@ export default {
       date: [],
       clickCnt: [],
       charts: {},
+      resizeFrame: null,
+      isUnmounting: false,
       levels: [
         { label: '暂未评级', color: '#BFBFBF' },
         { label: '入门', color: '#FE4C61' },
@@ -302,7 +317,9 @@ export default {
     // Charts are rendered lazily, only for the visible tab, so each one inits
     // at its real size (hidden tab panes are 0×0 and make echarts crash).
     renderTabCharts(tab) {
+      if (this.isUnmounting) return;
       this.$nextTick(() => {
+        if (this.isUnmounting) return;
         if (tab === 'about') this.renderClickChart();
         else if (tab === 'submit') { this.renderSubmissionHeat(); this.renderResultStat(); }
         else if (tab === 'solve') { this.renderLevelStat(); this.renderTagStat(); }
@@ -322,6 +339,7 @@ export default {
     all() {
       const payload = this.username ? { username: this.username } : { uid: this.uid };
       return axios.post('/api/user/getUserPublicInfo', payload).then((res) => {
+        if (this.isUnmounting) return false;
         if (res.data.info) {
           this.info = res.data.info;
           this.uid = Number(this.info.uid);
@@ -356,6 +374,7 @@ export default {
         limit: 20,
         offset,
       }).then((res) => {
+        if (this.isUnmounting) return;
         const rows = res.data.data || [];
         this.disposeChart('rating');
         this.ratingHistory = append ? this.ratingHistory.concat(rows) : rows;
@@ -576,6 +595,7 @@ export default {
         uid: this.uid,
         day: 14
       }).then(res => {
+        if (this.isUnmounting) return;
         this.date = [];
         this.clickCnt = [];
         for (let i = 0; i < res.data.data.length; i++) {
@@ -583,7 +603,7 @@ export default {
           this.clickCnt[i] = res.data.data[i].clickCnt;
         }
       });
-      if (this.activeTab === 'about') this.$nextTick(() => this.renderClickChart());
+      if (!this.isUnmounting && this.activeTab === 'about') this.$nextTick(() => this.renderClickChart());
     },
     renderClickChart() {
       const el = document.getElementById("clickCnt");
@@ -607,16 +627,19 @@ export default {
       });
     },
     resizeCharts() {
-      Object.values(this.charts).forEach((c) => {
-        if (!c || !c.getDom) return;
-        // Skip charts whose container is in a hidden tab pane (0×0): resizing a
-        // chart with no layout box makes echarts crash in its layout pass.
-        const dom = c.getDom();
-        if (!dom || !dom.offsetWidth || !dom.offsetHeight) return;
-        // Guard against echarts' intermittent "reading 'type'" layout throw
-        // when a chart is resized mid progressive-render (same class of error
-        // main.js already swallows for ResizeObserver).
-        try { c.resize(); } catch (_) { /* transient echarts layout hiccup */ }
+      if (this.isUnmounting) return;
+      if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = requestAnimationFrame(() => {
+        this.resizeFrame = null;
+        if (this.isUnmounting) return;
+        Object.values(this.charts).forEach((c) => {
+          if (!c || !c.getDom || (c.isDisposed && c.isDisposed())) return;
+          // Hidden tab panes are 0×0; resizing them can leave a bar series
+          // without a coordinate system during ECharts' layout pass.
+          const dom = c.getDom();
+          if (!dom || !dom.isConnected || !dom.offsetWidth || !dom.offsetHeight) return;
+          try { c.resize({ animation: { duration: 0 } }); } catch (_) { /* retry on next visible resize */ }
+        });
       });
     },
     disposeChart(name) {
@@ -625,12 +648,17 @@ export default {
     },
   },
   mounted() {
+    this.isUnmounting = false;
     this.loadRouteUser();
     window.addEventListener('resize', this.resizeCharts);
   },
   beforeUnmount() {
+    this.isUnmounting = true;
     window.removeEventListener('resize', this.resizeCharts);
+    if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+    this.resizeFrame = null;
     Object.values(this.charts).forEach((c) => c && c.dispose && c.dispose());
+    this.charts = {};
   },
 }
 </script>
@@ -982,6 +1010,10 @@ a.mini-stat:hover {
   text-align: center;
 }
 
+.mobile-rating-history {
+  display: none;
+}
+
 /* ── Responsive ────────────────────────────────────────── */
 @media (max-width: 768px) {
   .profile-page {
@@ -1017,6 +1049,48 @@ a.mini-stat:hover {
 
   .panel-grid {
     grid-template-columns: 1fr;
+  }
+
+  .desktop-rating-history {
+    display: none;
+  }
+
+  .mobile-rating-history {
+    display: grid;
+    gap: 8px;
+  }
+
+  .mobile-rating-card {
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 9px;
+    background: var(--el-bg-color);
+  }
+
+  .mobile-rating-card header,
+  .mobile-rating-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .mobile-rating-card .contest-link {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-rating-meta {
+    margin-top: 8px;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+
+  .mobile-rating-meta strong {
+    color: var(--el-text-color-primary);
+    font-size: 13px;
   }
 }
 </style>

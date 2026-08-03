@@ -7,7 +7,7 @@
             提交统计
           </div>
         </template>
-        <div id="submissionStat" :style="{ width: '100%', height: '600px' }" />
+        <div id="submissionStat" ref="submissionStat" :style="{ width: '100%', height: '600px' }" />
       </el-card>
     </el-col>
     <el-col :xs="24" :sm="24" :md="12">
@@ -80,7 +80,7 @@
             最快提交
           </div>
         </template>
-        <el-table :data="submissionList" height="auto" :header-cell-style="{ textAlign: 'center' }"
+        <el-table class="fastest-table" :data="submissionList" height="auto" :header-cell-style="{ textAlign: 'center' }"
           :cell-style="cellStyle" :row-class-name="tableRowClassName">
           <el-table-column prop="sid" label="#" width="100px" />
           <el-table-column prop="name" label="提交者" width="auto">
@@ -96,19 +96,20 @@
               <span v-else>{{ $store.state.langList[scope.row.lang].des }} / {{ scope.row.codeLength }} B </span>
             </template>
           </el-table-column>
-          <el-table-column prop="judgeResult" label="总用时" fixed="right" width="100px">
+          <el-table-column prop="judgeResult" label="总用时" width="100px">
             <template #default="scope">
-              <span class="rlink" @click="go2s(scope)">
+              <router-link class="rlink" :to="submissionPath(scope.row)">
                 {{ scope.row.time }} ms
-              </span>
+              </router-link>
             </template>
           </el-table-column>
-          <el-table-column prop="judgeResult" label="内存" fixed="right" width="100px">
+          <el-table-column prop="judgeResult" label="内存" width="100px">
             <template #default="scope">
               <span> {{ scope.row.memory }} </span>
             </template>
           </el-table-column>
-          <el-table-column prop="machine" label="评测机" fixed="right" width="120px" />
+          <el-table-column prop="machine" label="评测机" width="120px" class-name="hide-on-mobile"
+            label-class-name="hide-on-mobile" />
         </el-table>
       </el-card>
     </el-col>
@@ -138,6 +139,9 @@ export default {
       accepted: false,
       solVisible: 0,
       bindMark: '',
+      submissionChart: null,
+      resizeFrame: null,
+      isUnmounting: false,
       submissionOption: {
         tooltip: {
           trigger: 'axis',
@@ -175,11 +179,27 @@ export default {
     tableRowClassName(obj) {
       return (obj.row.cid ? 'warning' : '');
     },
-    go2s(scope) {
-      if (!scope.row.cid)
-        this.$router.push('/submission/' + scope.row.sid);
-      else
-        this.$router.push({ path: '/submission/' + scope.row.sid, query: { isContest: true } })
+    submissionPath(row) {
+      return row.cid
+        ? { path: `/submission/${row.sid}`, query: { isContest: true } }
+        : `/submission/${row.sid}`;
+    },
+    resizeChart() {
+      if (this.isUnmounting) return;
+      if (this.resizeFrame) cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = requestAnimationFrame(() => {
+        this.resizeFrame = null;
+        const instance = this.submissionChart;
+        const container = this.$refs.submissionStat;
+        if (!instance || !container || !container.isConnected || container.clientWidth <= 0 || container.clientHeight <= 0)
+          return;
+        if (typeof instance.isDisposed === 'function' && instance.isDisposed()) return;
+        try {
+          instance.resize({ animation: { duration: 0 } });
+        } catch (_) {
+          // A route change can dispose ECharts between a resize event and RAF.
+        }
+      });
     },
     cellStyle({ row, columnIndex }) {
       let style = {};
@@ -224,10 +244,12 @@ export default {
           }
           for (let i of res.data.stat)
             this.submissionOption.series[resMap.get(i.judgeResult)].data[scoreMap.get(i.score)] = i.cnt;
-          let submissionChart = chart.init(document.getElementById('submissionStat'));
-          submissionChart.setOption(this.submissionOption);
-          window.onresize = () => { submissionChart.resize() };
-          submissionChart.on('click', (params) => {
+          const container = this.$refs.submissionStat;
+          if (this.isUnmounting || !container || !container.isConnected) return;
+          if (this.submissionChart) this.submissionChart.dispose();
+          this.submissionChart = chart.init(container);
+          this.submissionChart.setOption(this.submissionOption);
+          this.submissionChart.on('click', (params) => {
             if (params.componentType === 'series') {
               let score = params.name;
               let judgeResult = params.seriesName;
@@ -325,11 +347,30 @@ export default {
     }
   },
   mounted() {
+    this.isUnmounting = false;
     this.pid = this.$route.params.pid;
     this.getAuth();
     this.getSubmissionBar();
     this.getFastestSubmission();
     this.getSol();
+    window.addEventListener('resize', this.resizeChart);
+  },
+  beforeUnmount() {
+    this.isUnmounting = true;
+    window.removeEventListener('resize', this.resizeChart);
+    if (this.resizeFrame) {
+      cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = null;
+    }
+    if (this.submissionChart) {
+      try {
+        if (typeof this.submissionChart.isDisposed !== 'function' || !this.submissionChart.isDisposed())
+          this.submissionChart.dispose();
+      } catch (_) {
+        // The instance may already have been disposed during route teardown.
+      }
+      this.submissionChart = null;
+    }
   }
 }
 </script>
@@ -390,6 +431,14 @@ export default {
     display: flex;
     max-width: 100%;
     flex-wrap: wrap;
+  }
+
+  #submissionStat {
+    height: 340px !important;
+  }
+
+  .fastest-table {
+    max-width: 100%;
   }
 }
 </style>

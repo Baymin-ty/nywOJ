@@ -135,16 +135,36 @@ export default {
   }
 
   :deep(.el-form-item) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     margin-left: 0 !important;
   }
 
+  :deep(.el-form-item__label) {
+    width: 100%;
+    height: auto;
+    padding: 0 0 6px;
+    line-height: 1.4;
+    justify-content: flex-start;
+  }
+
   :deep(.el-form-item__content) {
+    width: 100%;
     min-width: 0;
+  }
+
+  :deep(.el-input) {
+    width: 100%;
   }
 
   :deep(.el-button[style*="width: 250px"]) {
     width: 100% !important;
-    max-width: 250px;
+    max-width: none;
+  }
+
+  :deep(.el-button),
+  :deep(.el-input__wrapper) {
+    min-height: 44px;
   }
 }
 </style>

@@ -303,7 +303,7 @@ export default {
 }
 
 .lb-stat-label {
-  font-size: 11px;
+  font-size: 12px;
   color: #c0c4cc;
 }
 
@@ -335,7 +335,7 @@ export default {
 }
 
 .rating-pill small {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -376,9 +376,19 @@ export default {
   }
 
   .lb-row {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 40px 42px minmax(0, 1fr);
+    grid-template-areas:
+      "rank avatar identity"
+      "stats stats stats";
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 10px;
+    padding: 12px 10px 10px;
     border: 1px solid #ebeef5;
+    border-radius: 10px;
     margin-bottom: 8px;
+    background: #fff;
   }
 
   .lb-row + .lb-row {
@@ -386,17 +396,54 @@ export default {
   }
 
   .lb-stats {
+    grid-area: stats;
     width: 100%;
-    justify-content: flex-start;
-    gap: 16px;
-    padding-left: 52px;
+    display: grid;
+    grid-template-columns: 1fr minmax(112px, 1.5fr) 1fr;
+    gap: 8px;
+    padding: 9px 0 0;
+    border-top: 1px solid #f0f2f5;
     box-sizing: border-box;
   }
 
   .lb-stat {
     flex-direction: row;
-    gap: 5px;
+    justify-content: center;
+    gap: 4px;
     min-width: auto;
+  }
+
+  .lb-rank {
+    grid-area: rank;
+    min-width: 32px;
+    padding: 0 5px;
+  }
+
+  .lb-avatar {
+    grid-area: avatar;
+  }
+
+  .lb-identity {
+    grid-area: identity;
+    width: 100%;
+  }
+
+  .lb-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lb-motto {
+    display: none;
+  }
+
+  .rating-pill {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 5px;
+    box-sizing: border-box;
   }
 
   .pager :deep(.el-pagination) {

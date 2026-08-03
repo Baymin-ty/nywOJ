@@ -112,6 +112,7 @@ export default {
     linear-gradient(180deg, rgba(47, 125, 225, 0.07), rgba(47, 125, 225, 0) 220px),
     var(--admin-bg);
   height: calc(100vh - 60px);
+  height: calc(100dvh - 60px);
   min-height: 640px;
   overflow: hidden;
   padding: 14px;
@@ -263,36 +264,39 @@ export default {
 @media (max-width: 768px) {
   .system-page {
     grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: start;
+    align-items: start;
     height: auto;
     min-height: calc(100vh - 60px);
+    min-height: calc(100dvh - 60px);
     padding: 10px;
   }
 
   .system-sidebar {
     width: 100%;
-    padding: 10px 0 6px;
-  }
-
-  .sidebar-header {
-    padding: 0 14px 8px;
-  }
-
-  .system-sidebar {
     display: flex;
     align-items: center;
+    gap: 4px;
+    padding: 6px;
     overflow-x: auto;
+    box-sizing: border-box;
+    scrollbar-width: none;
   }
 
   .sidebar-header {
-    flex: 0 0 auto;
-    min-width: 150px;
+    display: none;
   }
 
   .sidebar-item {
     flex: 0 0 auto;
+    gap: 7px;
+    margin: 0;
     border: 1px solid transparent;
-    padding: 9px 12px;
-    width: 190px;
+    padding: 8px 11px;
+    width: auto;
+    min-height: 34px;
+    box-sizing: border-box;
   }
 
   .sidebar-item.active {
@@ -301,6 +305,7 @@ export default {
   }
 
   .system-main {
+    width: 100%;
     overflow: visible;
   }
 }

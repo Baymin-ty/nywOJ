@@ -140,6 +140,49 @@
             </table>
           </div>
 
+          <div class="mobile-permission-users" v-loading="loading">
+            <el-empty v-if="!loading && userList.length === 0" description="无匹配用户" :image-size="64" />
+            <article
+              v-for="u in userList"
+              :key="u.uid"
+              class="mobile-permission-user"
+              :class="{ selected: selected.has(u.uid) }"
+            >
+              <div class="mobile-user-primary">
+                <input type="checkbox" :checked="selected.has(u.uid)" :aria-label="`选择 ${u.name}`" @change="toggleOne(u.uid)" />
+                <div class="avatar" :style="avatarStyle(u)">{{ (u.name || '?')[0].toUpperCase() }}</div>
+                <div class="mobile-user-copy">
+                  <div class="user-name-row">
+                    <router-link :to="'/user/' + u.uid" class="rlink user-name" :class="userNameClass(u)">{{ u.name }}</router-link>
+                    <span class="mono mobile-user-uid">#{{ u.uid }}</span>
+                  </div>
+                  <div class="user-email">{{ u.email || '未设置邮箱' }}</div>
+                </div>
+                <span class="status-pill" :class="u.inUse ? 'ok' : 'banned'">
+                  <span class="status-dot" />{{ u.inUse ? '正常' : '封禁' }}
+                </span>
+              </div>
+              <div class="mobile-user-roles">
+                <span v-if="!u.roles || !u.roles.length" class="no-role">暂无角色</span>
+                <span v-for="rk in u.roles || []" :key="rk" class="role-tag" :style="roleTagStyle(rk)">
+                  {{ roleName(rk) }}
+                </span>
+                <span v-if="u.grantCount > 0" class="grant-badge"><el-icon :size="9"><Key /></el-icon>{{ u.grantCount }}</span>
+              </div>
+              <div class="mobile-user-stats">
+                <span><b>{{ u.solved || 0 }}</b> AC</span>
+                <span>最近登录 {{ u.lastLogin || '—' }}</span>
+              </div>
+              <div class="mobile-user-actions" v-if="$canAny('user.manage', 'user.role.admin')">
+                <el-button size="small" type="primary" plain @click="openEdit(u)">编辑</el-button>
+                <el-button v-if="$can('user.manage')" size="small" type="info" plain @click="resetPassword(u)">重置密码</el-button>
+                <el-button v-if="$can('user.manage')" size="small" :type="u.inUse ? 'danger' : 'success'" plain @click="setBlock(u.uid, !u.inUse)">
+                  {{ u.inUse ? '封禁' : '解封' }}
+                </el-button>
+              </div>
+            </article>
+          </div>
+
           <!-- Pagination -->
           <div class="table-footer">
             <div>共 <b>{{ total }}</b> 条 · 已选 <b class="primary">{{ selected.size }}</b> 条</div>
@@ -813,6 +856,10 @@ export default {
       if (u) this.openEdit(u);
     }
   },
+  beforeUnmount() {
+    clearTimeout(this._searchTimer);
+    this._searchTimer = null;
+  },
   methods: {
     firstQueryValue(value) {
       return Array.isArray(value) ? value[0] : value;
@@ -1295,6 +1342,7 @@ export default {
     linear-gradient(180deg, rgba(47, 125, 225, 0.07), rgba(47, 125, 225, 0) 220px),
     var(--admin-bg);
   height: calc(100vh - 60px);
+  height: calc(100dvh - 60px);
   min-height: 640px;
   overflow: hidden;
   padding: 14px;
@@ -1303,6 +1351,7 @@ export default {
 
 .perm-page.embedded {
   height: calc(100vh - 84px);
+  height: calc(100dvh - 84px);
   min-height: 560px;
   background: transparent;
   gap: 12px;
@@ -1668,6 +1717,7 @@ export default {
   border: 1px solid #ebeef5;
   border-radius: 4px;
   max-height: calc(100vh - 190px);
+  max-height: calc(100dvh - 190px);
   overflow: auto;
 }
 .matrix-table { border-collapse: collapse; width: 100%; min-width: 980px; }
@@ -1974,13 +2024,18 @@ export default {
 
 .tab-badge { margin-left: 4px; }
 
+.mobile-permission-users {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .perm-page {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 8px;
     height: auto;
     min-height: calc(100vh - 60px);
-    padding: 8px;
+    min-height: calc(100dvh - 60px);
+    padding: 0;
     overflow: visible;
   }
 
@@ -1993,11 +2048,12 @@ export default {
   .perm-sidebar {
     width: auto;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
-    gap: 6px;
-    padding: 8px;
+    gap: 4px;
+    padding: 4px;
     overflow: visible;
+    border-radius: 10px;
   }
 
   .perm-page.embedded .perm-sidebar {
@@ -2005,12 +2061,7 @@ export default {
   }
 
   .sidebar-header {
-    grid-column: 1 / -1;
-    min-width: 0;
-    margin: 0;
-    padding: 2px 4px 8px;
-    border-right: none;
-    border-bottom: 1px solid #edf1f6;
+    display: none;
   }
 
   .sidebar-label {
@@ -2024,13 +2075,18 @@ export default {
   .sidebar-item {
     margin: 0;
     min-width: 0;
-    min-height: 44px;
+    min-height: 34px;
     justify-content: center;
-    gap: 4px;
-    padding: 7px 5px;
+    gap: 0;
+    padding: 5px 3px;
     font-size: 12px;
-    line-height: 1.25;
+    line-height: 1.2;
     text-align: center;
+    white-space: nowrap;
+  }
+
+  .sidebar-item .el-icon {
+    display: none;
   }
 
   .sidebar-item:hover {
@@ -2083,19 +2139,19 @@ export default {
 
   .toolbar {
     align-items: stretch;
-    gap: 8px;
-    padding: 10px;
+    gap: 7px;
+    padding: 8px;
   }
 
   .search-box,
   .catalog-search-box {
     flex: 1 1 100%;
     width: 100%;
-    height: 40px;
+    height: 36px;
   }
 
   .search-input {
-    height: 40px;
+    height: 36px;
   }
 
   .toolbar .role-filter,
@@ -2112,11 +2168,11 @@ export default {
   .toolbar :deep(.el-select__wrapper),
   .toolbar :deep(.el-input__wrapper),
   .toolbar :deep(.el-date-editor) {
-    min-height: 40px;
+    min-height: 36px;
   }
 
   .toolbar > :deep(.el-button) {
-    min-height: 40px;
+    min-height: 32px;
     margin-left: 0;
   }
 
@@ -2143,6 +2199,87 @@ export default {
     min-width: 960px;
   }
 
+  .users-layout .table-scroll {
+    display: none;
+  }
+
+  .mobile-permission-users {
+    display: grid;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .mobile-permission-user {
+    min-width: 0;
+    padding: 11px;
+    background: #fff;
+    border: 1px solid #e8ebf0;
+    border-radius: 10px;
+  }
+
+  .mobile-permission-user.selected {
+    border-color: #9fc8ff;
+    background: #f6faff;
+  }
+
+  .mobile-user-primary {
+    display: grid;
+    grid-template-columns: 18px 36px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .mobile-user-primary .avatar {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .mobile-user-copy {
+    min-width: 0;
+  }
+
+  .mobile-user-uid {
+    color: #a0a7b2;
+    font-size: 11px;
+    font-weight: 400;
+  }
+
+  .mobile-user-roles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 9px 0 0 62px;
+  }
+
+  .mobile-user-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 9px 0 0 62px;
+    color: #7b8494;
+    font-size: 12px;
+  }
+
+  .mobile-user-stats b {
+    color: #19be6b;
+  }
+
+  .mobile-user-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid #f0f2f5;
+  }
+
+  .mobile-user-actions .el-button {
+    min-height: 28px;
+    margin-left: 0;
+    padding: 4px 9px;
+  }
+
   .audit-layout .user-table {
     min-width: 900px;
   }
@@ -2166,12 +2303,13 @@ export default {
 
   .section-actions :deep(.el-button) {
     flex: 1 1 auto;
-    min-height: 38px;
+    min-height: 32px;
     margin-left: 0;
   }
 
   .matrix-wrap {
     max-height: calc(100vh - 230px);
+    max-height: calc(100dvh - 230px);
   }
 
   .matrix-table {
@@ -2284,7 +2422,7 @@ export default {
   }
 
   .drawer-tabs :deep(.el-tabs__item) {
-    min-height: 44px;
+    min-height: 36px;
     padding: 0 14px;
   }
 
@@ -2342,6 +2480,7 @@ export default {
   .perm-page :deep(.batch-role-dialog) {
     width: calc(100vw - 24px) !important;
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     margin-top: 12px !important;
     display: flex;
     flex-direction: column;
@@ -2359,10 +2498,6 @@ export default {
 }
 
 @media (max-width: 420px) {
-  .sidebar-item .el-icon {
-    display: none;
-  }
-
   .section-header {
     flex-direction: column;
   }
@@ -2378,7 +2513,7 @@ export default {
   }
 
   .drawer-footer :deep(.el-button) {
-    min-height: 40px;
+    min-height: 32px;
     margin-left: 0;
   }
 
@@ -2408,6 +2543,7 @@ export default {
   .batch-role-dialog .el-dialog {
     width: calc(100vw - 24px) !important;
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     margin-top: 12px !important;
     display: flex;
     flex-direction: column;

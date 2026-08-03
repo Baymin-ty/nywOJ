@@ -107,6 +107,43 @@
         </el-table-column>
       </el-table>
 
+      <div class="mobile-discussion-list" v-loading="!finished">
+        <div v-for="discussion in discussionList" :key="discussion.did" class="mobile-discussion-card">
+          <div class="mobile-discussion-head">
+            <span class="cell-muted">#{{ discussion.did }}</span>
+            <el-tag v-if="!discussion.isPublic" type="danger" effect="plain" size="small">
+              隐藏
+            </el-tag>
+          </div>
+          <router-link class="mobile-discussion-title rlink" :to="'/discussion/' + discussion.did">
+            {{ discussion.title }}
+          </router-link>
+          <router-link
+            v-if="problemIdAll && discussion.pid"
+            class="mobile-discussion-problem rlink"
+            :to="'/problem/' + discussion.pid"
+          >
+            题目 #{{ discussion.pid }} {{ discussion.problemTitle || '' }}
+          </router-link>
+          <div class="mobile-discussion-meta">
+            <router-link class="rlink" :to="'/user/' + discussion.uid">{{ discussion.publisher }}</router-link>
+            <span>{{ displayTime(discussion) }}</span>
+          </div>
+          <div class="mobile-discussion-foot">
+            <span class="reply-count">{{ discussion.replyCnt || 0 }} 回复</span>
+            <el-button
+              v-if="discussion.canEdit"
+              link
+              type="primary"
+              @click="$router.push('/discussion/edit/' + discussion.did)"
+            >
+              编辑
+            </el-button>
+          </div>
+        </div>
+        <el-empty v-if="finished && !discussionList.length" description="暂无讨论" />
+      </div>
+
       <div class="sub-footer" v-if="total > 0">
         <el-pagination
           @current-change="handleCurrentChange"
@@ -305,6 +342,10 @@ export default {
   width: 100%;
 }
 
+.mobile-discussion-list {
+  display: none;
+}
+
 .discussion-title {
   color: #303133;
   font-weight: 700;
@@ -367,6 +408,75 @@ export default {
 
   .filter-bar .el-button {
     width: 100%;
+    min-height: 32px;
+  }
+
+  .sub-actions .el-button {
+    min-height: 32px;
+    padding-inline: 10px;
+  }
+
+  .discussion-table {
+    display: none;
+  }
+
+  .mobile-discussion-list {
+    display: grid;
+    gap: 9px;
+    min-height: 80px;
+  }
+
+  .mobile-discussion-card {
+    padding: 12px;
+    border: 1px solid #e7eaf0;
+    border-radius: 10px;
+    background: #fff;
+  }
+
+  .mobile-discussion-head,
+  .mobile-discussion-meta,
+  .mobile-discussion-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mobile-discussion-title {
+    display: block;
+    margin-top: 7px;
+    color: #303133;
+    font-size: 15px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-discussion-problem {
+    display: block;
+    margin-top: 7px;
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-discussion-meta {
+    margin-top: 11px;
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-discussion-meta span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobile-discussion-foot {
+    margin-top: 9px;
+    padding-top: 9px;
+    border-top: 1px solid #f0f2f5;
   }
 }
 </style>

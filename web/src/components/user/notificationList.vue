@@ -108,13 +108,24 @@ export default {
 .noti-list-page {
   max-width: 760px;
   margin: 20px auto;
-  padding: 0 16px;
+  padding: 16px;
+  border: 1px solid #ebeef5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(15 23 42 / 4%);
+  box-sizing: border-box;
 }
 .noti-list-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
+}
+.noti-list-head h2 {
+  margin: 0;
+  color: #303133;
+  font-size: 20px;
+  line-height: 32px;
 }
 .noti-row {
   display: flex;
@@ -152,7 +163,8 @@ export default {
 @media (max-width: 768px) {
   .noti-list-page {
     margin: 0 auto;
-    padding: 0;
+    padding: 12px;
+    border-radius: 10px;
   }
 
   .noti-list-head {

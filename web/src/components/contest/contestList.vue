@@ -24,7 +24,7 @@
         </el-button>
       </el-button-group>
     </div>
-    <el-table :data="contestList" :header-cell-style="{ textAlign: 'center' }"
+    <el-table class="desktop-contest-table" :data="contestList" :header-cell-style="{ textAlign: 'center' }"
         :cell-style="cellStyle" empty-text="暂无比赛" v-loading="!finished">
         <el-table-column prop="cid" label="#" min-width="5%" />
         <el-table-column prop="title" label="标题" min-width="25%">
@@ -80,6 +80,35 @@
           </template>
         </el-table-column>
       </el-table>
+    <div class="mobile-contest-list" v-loading="!finished">
+      <el-empty v-if="finished && contestList.length === 0" description="暂无比赛" :image-size="64" />
+      <article v-for="contest in contestList" :key="contest.cid" class="mobile-contest-card">
+        <div class="mobile-contest-head">
+          <span class="mobile-contest-id">#{{ contest.cid }}</span>
+          <router-link class="rlink mobile-contest-title" :to="'/contest/' + contest.cid">
+            {{ contest.title }}
+          </router-link>
+        </div>
+        <div class="mobile-contest-tags">
+          <el-tag size="small" :type="tagType[contest.status]">{{ contest.status }}</el-tag>
+          <el-tag size="small" :type="ratingStatusType(contest)" effect="plain">{{ ratingStatusText(contest) }}</el-tag>
+          <el-tag size="small" :type="contest.isPublic ? 'success' : 'info'" effect="plain">
+            {{ contest.isPublic ? '公开' : '私有' }}
+          </el-tag>
+        </div>
+        <div class="mobile-contest-meta">
+          <span class="mobile-meta-wide"><el-icon><Clock /></el-icon>{{ contest.start }}</span>
+          <span><el-icon><Timer /></el-icon>{{ contest.length }} 分钟</span>
+          <span><el-icon><Tickets /></el-icon>{{ contest.type }}</span>
+          <router-link class="rlink" :to="'/contest/player/' + contest.cid">
+            <el-icon><UserFilled /></el-icon>{{ contest.playerCnt }} 人
+          </router-link>
+          <router-link class="rlink" :to="'/user/' + contest.host">
+            {{ contest.hostName }}
+          </router-link>
+        </div>
+      </article>
+    </div>
   </div>
 </template>
 
@@ -192,6 +221,10 @@ export default {
   margin-left: 8px;
 }
 
+.mobile-contest-list {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .contest-page {
     width: 100%;
@@ -206,6 +239,78 @@ export default {
     width: 100%;
     justify-content: center;
     flex-wrap: wrap;
+  }
+
+  .desktop-contest-table {
+    display: none;
+  }
+
+  .mobile-contest-list {
+    display: grid;
+    gap: 8px;
+    text-align: left;
+  }
+
+  .mobile-contest-card {
+    min-width: 0;
+    padding: 12px;
+    background: #fff;
+    border: 1px solid #e8ebf0;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(31, 45, 61, 0.04);
+  }
+
+  .mobile-contest-head {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+
+  .mobile-contest-id {
+    flex: 0 0 auto;
+    color: #909399;
+    font-size: 12px;
+  }
+
+  .mobile-contest-title {
+    min-width: 0;
+    color: #303133;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-contest-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 8px 0 0 28px;
+  }
+
+  .mobile-contest-tags .el-tag {
+    margin: 0;
+  }
+
+  .mobile-contest-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px 12px;
+    margin: 10px 0 0 28px;
+    color: #7b8494;
+    font-size: 12px;
+  }
+
+  .mobile-contest-meta > span,
+  .mobile-contest-meta > a {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .mobile-meta-wide {
+    grid-column: 1 / -1;
   }
 }
 </style>

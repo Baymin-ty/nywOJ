@@ -8,6 +8,7 @@ const LoadingMarkdown = {
 };
 
 let hljsPromise;
+let katexPromise;
 let previewPromise;
 let editorPromise;
 
@@ -23,6 +24,16 @@ const loadHljs = () => {
     });
   }
   return hljsPromise;
+};
+
+const loadKatex = () => {
+  if (!katexPromise) {
+    katexPromise = Promise.all([
+      import(/* webpackChunkName: "markdown-katex" */ '@kangc/v-md-editor/lib/plugins/katex/npm'),
+      import(/* webpackChunkName: "markdown-katex" */ 'katex/dist/katex.min.css'),
+    ]).then(([katexMod]) => unwrap(katexMod));
+  }
+  return katexPromise;
 };
 
 const extendXss = (component) => {
@@ -148,13 +159,13 @@ const loadPreview = () => {
         previewMod,
         themeMod,
         copyCodeMod,
-        katexMod,
+        katexPlugin,
         hljs,
       ] = await Promise.all([
         import(/* webpackChunkName: "markdown-preview" */ '@kangc/v-md-editor/lib/preview'),
         import(/* webpackChunkName: "markdown-preview" */ '@kangc/v-md-editor/lib/theme/github.js'),
         import(/* webpackChunkName: "markdown-preview" */ '@kangc/v-md-editor/lib/plugins/copy-code/index'),
-        import(/* webpackChunkName: "markdown-preview" */ '@kangc/v-md-editor/lib/plugins/katex/cdn'),
+        loadKatex(),
         loadHljs(),
         import(/* webpackChunkName: "markdown-preview" */ '@kangc/v-md-editor/lib/plugins/copy-code/copy-code.css'),
         import(/* webpackChunkName: "markdown-preview" */ '@kangc/v-md-editor/lib/theme/style/github.css'),
@@ -164,7 +175,7 @@ const loadPreview = () => {
       extendXss(VMdPreview);
       VMdPreview
         .use(unwrap(themeMod), { Hljs: hljs })
-        .use(unwrap(katexMod)())
+        .use(katexPlugin())
         .use(createWhitespacePaddedMathPlugin())
         .use(unwrap(copyCodeMod)())
         .use(createCopyFeedbackPlugin());
@@ -182,13 +193,13 @@ const loadEditor = () => {
         editorMod,
         themeMod,
         copyCodeMod,
-        katexMod,
+        katexPlugin,
         hljs,
       ] = await Promise.all([
         import(/* webpackChunkName: "markdown-editor" */ '@kangc/v-md-editor/lib/codemirror-editor'),
         import(/* webpackChunkName: "markdown-editor" */ '@kangc/v-md-editor/lib/theme/github.js'),
         import(/* webpackChunkName: "markdown-editor" */ '@kangc/v-md-editor/lib/plugins/copy-code/index'),
-        import(/* webpackChunkName: "markdown-editor" */ '@kangc/v-md-editor/lib/plugins/katex/cdn'),
+        loadKatex(),
         loadHljs(),
         import(/* webpackChunkName: "markdown-editor" */ '@kangc/v-md-editor/lib/plugins/copy-code/copy-code.css'),
         import(/* webpackChunkName: "markdown-editor" */ '@kangc/v-md-editor/lib/style/codemirror-editor.css'),
@@ -213,7 +224,7 @@ const loadEditor = () => {
       extendXss(VMdEditor);
       VMdEditor
         .use(unwrap(themeMod), { Hljs: hljs })
-        .use(unwrap(katexMod)())
+        .use(katexPlugin())
         .use(createWhitespacePaddedMathPlugin())
         .use(unwrap(copyCodeMod)())
         .use(createCopyFeedbackPlugin());

@@ -94,7 +94,7 @@ export default {
 
 @media (max-width: 768px) {
   .user-picker :deep(.el-select__wrapper) {
-    min-height: 40px;
+    min-height: 36px;
   }
 }
 </style>
@@ -107,7 +107,7 @@ export default {
 
   .user-picker-popper .el-select-dropdown__item {
     height: auto;
-    min-height: 44px;
+    min-height: 38px;
     padding-top: 6px;
     padding-bottom: 6px;
     line-height: 1.35;

@@ -242,7 +242,7 @@ export default {
 
   .grant-form :deep(.el-select__wrapper),
   .grant-form :deep(.el-input__wrapper) {
-    min-height: 40px;
+    min-height: 36px;
   }
 
   .grant-form :deep(.el-form-item:last-child .el-form-item__content) {
@@ -251,7 +251,7 @@ export default {
 
   .grant-form :deep(.el-form-item:last-child .el-button) {
     width: 100%;
-    min-height: 40px;
+    min-height: 32px;
   }
 }
 </style>

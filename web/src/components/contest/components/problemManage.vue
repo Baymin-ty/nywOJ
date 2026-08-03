@@ -25,7 +25,7 @@
       </div>
     </el-col>
     <el-col :xs="24" :sm="24" :md="18" class="problem-manage-table">
-      <el-table class="manage-table" :data="problemList" min-height="600px"
+      <el-table class="manage-table mobile-scroll-table" :data="problemList" min-height="600px"
         :header-cell-style="{ textAlign: 'center' }" :cell-style="{ textAlign: 'center' }">
         <el-table-column fixed="left" label="删除" min-width="10%">
           <template #default="scope">
@@ -49,9 +49,11 @@
         </el-table-column>
         <el-table-column label="体检" min-width="10%">
           <template #default="scope">
-            <el-popover v-if="healthOf(scope.row)" placement="top" width="360" trigger="hover">
+            <el-popover v-if="healthOf(scope.row)" placement="top" width="360" trigger="click">
               <template #reference>
-                <span class="health-dot" :class="'health-' + healthOf(scope.row).level" />
+                <button type="button" class="health-trigger" :aria-label="`查看 ${scope.row.title} 的题目体检结果`">
+                  <span class="health-dot" :class="'health-' + healthOf(scope.row).level" />
+                </button>
               </template>
               <div v-for="(item, i) in healthOf(scope.row).items" :key="i" class="health-item">
                 <el-tag size="small" :type="{ error: 'danger', warn: 'warning', ok: 'success' }[item.level]">
@@ -220,6 +222,18 @@ export default {
   cursor: pointer;
 }
 
+.health-trigger {
+  display: inline-grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
 .health-ok {
   background: #67c23a;
 }
@@ -269,6 +283,7 @@ export default {
   }
 
   .manage-table {
+    --mobile-table-min-width: 820px;
     min-height: 420px;
     margin-left: 0;
   }
@@ -276,6 +291,11 @@ export default {
   .draggable > div:nth-of-type(2) {
     width: auto;
     padding-left: 0;
+  }
+
+  .health-trigger {
+    width: 44px;
+    height: 44px;
   }
 }
 </style>

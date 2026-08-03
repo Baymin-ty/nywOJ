@@ -1050,20 +1050,23 @@ export default {
 
   .box-card,
   .home-page :deep(.box-card) {
-    max-width: calc(100% - 8px);
-    margin: 8px 4px;
+    max-width: 100%;
+    margin: 0 0 10px;
     box-sizing: border-box;
+    border: 1px solid #e9ecf1;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(31, 45, 61, 0.04);
   }
 
   .box-card :deep(.el-card__header),
   .home-page :deep(.box-card .el-card__header) {
-    padding: 12px 14px;
+    padding: 11px 13px;
   }
 
   .box-card :deep(.el-card__body),
   .home-page :deep(.box-card .el-card__body) {
     min-width: 0;
-    padding: 14px;
+    padding: 12px 13px;
     box-sizing: border-box;
   }
 
@@ -1078,7 +1081,8 @@ export default {
   }
 
   .card-header .el-button {
-    min-height: 44px;
+    min-height: 32px;
+    padding: 6px 11px;
     margin-left: auto;
   }
 
@@ -1099,12 +1103,12 @@ export default {
   }
 
   .problem-search-row {
-    grid-template-columns: minmax(0, 1fr) 48px;
+    grid-template-columns: minmax(0, 1fr) 36px;
   }
 
   .problem-search-row .el-button,
   .problem-search-input :deep(.el-input__wrapper) {
-    min-height: 44px;
+    min-height: 36px;
   }
 
   .friend-link-list {
@@ -1112,12 +1116,12 @@ export default {
   }
 
   .friend-link-list .el-link {
-    min-height: 44px;
+    min-height: 32px;
   }
 
   .recent-contest-item {
-    min-height: 44px;
-    padding: 11px 2px;
+    min-height: 38px;
+    padding: 9px 2px;
   }
 
   .rc-line {

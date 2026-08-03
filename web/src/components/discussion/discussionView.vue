@@ -1,5 +1,15 @@
 <template>
   <div class="discussion-view">
+    <section v-if="discussionError" class="discussion-error" role="alert">
+      <el-result icon="error" title="无法加载讨论" :sub-title="discussionError">
+        <template #extra>
+          <el-button @click="$router.push('/discussion')">返回讨论列表</el-button>
+          <el-button type="primary" :loading="loading" @click="retryDiscussion">重新加载</el-button>
+        </template>
+      </el-result>
+    </section>
+
+    <template v-else>
     <article class="discussion-article" v-loading="loading">
       <header class="article-head">
         <div class="article-kicker">
@@ -75,7 +85,7 @@
           <span class="reply-count-pill">{{ total }} 条</span>
         </div>
         <el-pagination
-          v-if="total > 30"
+          v-if="!repliesError && total > 30"
           @current-change="handleCurrentChange"
           :current-page="currentPage"
           :page-size="30"
@@ -84,6 +94,13 @@
         />
       </div>
 
+      <div v-if="repliesLoading" class="reply-state reply-loading" v-loading="true" aria-label="正在加载回复"></div>
+      <div v-else-if="repliesError" class="reply-state reply-error" role="alert">
+        <el-alert :title="repliesError" type="error" :closable="false" show-icon />
+        <el-button type="primary" plain :loading="repliesLoading" @click="loadReplies">重试加载回复</el-button>
+      </div>
+
+      <template v-else>
       <el-empty v-if="!replies.length" description="暂无回复" />
 
       <article v-for="reply in replies" :key="reply.rid" class="reply">
@@ -131,6 +148,7 @@
           </div>
         </div>
       </article>
+      </template>
 
       <div class="reply-composer">
         <div v-if="$store.state.uid && discussion.canReply" class="new-reply">
@@ -148,6 +166,7 @@
         </div>
       </div>
     </section>
+    </template>
   </div>
 </template>
 
@@ -164,6 +183,9 @@ export default {
       total: 0,
       currentPage: 1,
       loading: false,
+      discussionError: '',
+      repliesLoading: false,
+      repliesError: '',
       replyLoading: false,
       replyText: '',
       editingRid: 0,
@@ -179,30 +201,57 @@ export default {
     }
   },
   methods: {
+    requestErrorMessage(error, fallback) {
+      const responseMessage = error && error.response && error.response.data && error.response.data.message;
+      return responseMessage || (error && error.message) || fallback;
+    },
     async all() {
       this.loading = true;
+      this.discussionError = '';
       try {
         const res = await axios.post('/api/discussion/getDiscussion', { did: this.did });
-        if (res.status === 200) {
-          this.discussion = res.data.data;
-          document.title = '讨论 — ' + this.discussion.title;
-        } else {
-          this.$message.error(res.data.message);
-          this.$router.push('/discussion');
+        if (res.status !== 200 || !res.data || !res.data.data) {
+          throw new Error((res.data && res.data.message) || '服务器未返回讨论内容');
         }
+        this.discussion = res.data.data;
+        document.title = '讨论 — ' + this.discussion.title;
+        return true;
+      } catch (error) {
+        this.discussion = {};
+        this.replies = [];
+        this.total = 0;
+        this.discussionError = this.requestErrorMessage(error, '讨论详情加载失败，请稍后重试');
+        return false;
       } finally {
         this.loading = false;
       }
     },
-    loadReplies() {
-      axios.post('/api/discussion/getReplies', { did: this.did, pageId: this.currentPage, pageSize: 30 }).then(res => {
-        if (res.status === 200) {
-          this.replies = res.data.data || [];
-          this.total = res.data.total || 0;
-        } else {
-          this.$message.error(res.data.message);
+    async retryDiscussion() {
+      if (await this.all()) {
+        this.loadReplies();
+      }
+    },
+    async loadReplies() {
+      this.repliesLoading = true;
+      this.repliesError = '';
+      try {
+        const res = await axios.post('/api/discussion/getReplies', {
+          did: this.did,
+          pageId: this.currentPage,
+          pageSize: 30,
+        });
+        if (res.status !== 200 || !res.data) {
+          throw new Error((res.data && res.data.message) || '服务器未返回回复内容');
         }
-      });
+        this.replies = res.data.data || [];
+        this.total = res.data.total || 0;
+      } catch (error) {
+        this.replies = [];
+        this.total = 0;
+        this.repliesError = this.requestErrorMessage(error, '回复加载失败，请稍后重试');
+      } finally {
+        this.repliesLoading = false;
+      }
     },
     handleCurrentChange(val) {
       this.currentPage = val;
@@ -223,6 +272,8 @@ export default {
         } else {
           this.$message.error(res.data.message);
         }
+      }).catch(error => {
+        this.$message.error(this.requestErrorMessage(error, '回复发布失败，请稍后重试'));
       }).finally(() => {
         this.replyLoading = false;
       });
@@ -258,6 +309,8 @@ export default {
         } else {
           this.$message.error(res.data.message);
         }
+      }).catch(error => {
+        this.$message.error(this.requestErrorMessage(error, '回复更新失败，请稍后重试'));
       });
     },
     delReply(rid) {
@@ -269,6 +322,8 @@ export default {
         } else {
           this.$message.error(res.data.message);
         }
+      }).catch(error => {
+        this.$message.error(this.requestErrorMessage(error, '回复删除失败，请稍后重试'));
       });
     },
     avatarLetter(name) {
@@ -328,6 +383,8 @@ export default {
         } else {
           this.$message.error(res.data.message);
         }
+      } catch (error) {
+        this.$message.error(this.requestErrorMessage(error, '操作失败，请稍后重试'));
       } finally {
         const reactionLoading = { ...this.reactionLoading };
         delete reactionLoading[loadingKey];
@@ -337,8 +394,7 @@ export default {
   },
   async mounted() {
     this.did = parseInt(this.$route.params.did, 10);
-    await this.all();
-    this.loadReplies();
+    await this.retryDiscussion();
   }
 }
 </script>
@@ -347,6 +403,12 @@ export default {
 .discussion-view {
   margin: 0 auto;
   max-width: 1080px;
+}
+
+.discussion-error {
+  border: 1px solid #ebeef5;
+  border-radius: 12px;
+  background: #ffffff;
 }
 
 .discussion-article,
@@ -487,6 +549,26 @@ export default {
   white-space: nowrap;
 }
 
+.reply-state {
+  min-height: 118px;
+  padding: 18px;
+}
+
+.reply-loading {
+  box-sizing: border-box;
+}
+
+.reply-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reply-error :deep(.el-alert) {
+  flex: 1;
+  min-width: 0;
+}
+
 .reply {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr);
@@ -617,6 +699,11 @@ export default {
 
   .article-actions {
     width: 100%;
+  }
+
+  .reply-error {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .meta-grid {

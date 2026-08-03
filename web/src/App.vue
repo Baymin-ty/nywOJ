@@ -1,9 +1,10 @@
 <template>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
   <el-container class="app-shell">
     <el-header>
       <myHeader />
     </el-header>
-    <el-main>
+    <el-main id="main-content" tabindex="-1">
       <router-view :key="routerViewKey" />
     </el-main>
     <el-footer id="footer">
@@ -51,16 +52,42 @@ export default {
 <style>
 li,
 #app {
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, "Cascadia Code", "Cascadia Mono", Consolas, "Liberation Mono", monospace, Avenir, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   margin: 0 auto;
   color: #2c3e50;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   min-width: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 10000;
+  padding: 9px 14px;
+  color: #fff;
+  text-decoration: none;
+  background: var(--el-color-primary);
+  border-radius: 6px;
+  box-shadow: var(--el-box-shadow-light);
+  transform: translateY(calc(-100% - 20px));
+  transition: transform 0.15s ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
 }
 
 .el-table .success {
@@ -85,6 +112,7 @@ li,
 body {
   margin: 0;
   padding-right: 0 !important;
+  background: #f6f7f9;
   overflow-y: overlay;
 }
 
@@ -122,6 +150,14 @@ html {
   color: #2d71d7;
 }
 
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
 blockquote {
   margin: 0;
 }
@@ -157,12 +193,18 @@ blockquote {
 
 #footer {
   text-align: center;
-  font-family: 'Courier New', Courier, monospace;
-  margin-bottom: 5px;
+  margin-bottom: 8px;
+  color: #909399;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 #footer>div {
-  margin: 5px;
+  margin: 3px 5px;
+}
+
+#footer .rainbow {
+  margin: 0 5px;
 }
 
 @media (max-width: 768px) {
@@ -195,7 +237,8 @@ blockquote {
   }
 
   .el-main {
-    padding: 8px !important;
+    padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)) !important;
+    background: #f6f7f9;
   }
 
   .el-main > * {
@@ -298,11 +341,51 @@ blockquote {
   }
 
   .el-table {
+    width: 100% !important;
+    min-width: 0;
+    max-width: 100%;
     font-size: 12px;
   }
 
-  .el-button {
-    min-height: 36px;
+  /* Tables without a dedicated card view fill the available width first and
+     only scroll when their real column widths exceed it.  Do not impose one
+     global pixel width here: short two/three-column tables should shrink with
+     the phone, while dense tables can still use Element Plus' own scroller. */
+  .el-table__inner-wrapper,
+  .el-table__body-wrapper,
+  .el-table__header-wrapper,
+  .el-table__footer-wrapper {
+    max-width: 100%;
+  }
+
+  .el-table__body-wrapper .el-scrollbar__wrap {
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+  }
+
+  .el-table__header,
+  .el-table__body,
+  .el-table__footer {
+    min-width: 100% !important;
+  }
+
+  /* Opt-in for genuinely dense/editable tables.  Their minimum is local to
+     the table scroller, so the page itself never becomes wider. */
+  .mobile-scroll-table .el-table__header,
+  .mobile-scroll-table .el-table__body,
+  .mobile-scroll-table .el-table__footer {
+    min-width: var(--mobile-table-min-width, 560px) !important;
+  }
+
+  /* Sticky/fixed columns can cover most of a narrow table. On phones the
+     complete row scrolls as one surface instead. */
+  .el-table-fixed-column--left,
+  .el-table-fixed-column--right {
+    position: static !important;
+    right: auto !important;
+    left: auto !important;
   }
 
   button,
@@ -314,11 +397,20 @@ blockquote {
   }
 
   .el-dialog {
-    width: calc(100vw - 20px) !important;
-    margin-top: 5vh !important;
+    width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)) !important;
+    max-height: calc(100vh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin: max(10px, env(safe-area-inset-top)) auto max(10px, env(safe-area-inset-bottom)) !important;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .el-drawer {
+    max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 
   .el-dialog__body {
+    min-height: 0;
     max-height: 70vh;
     max-height: 70dvh;
     padding: 14px;
@@ -326,7 +418,15 @@ blockquote {
   }
 
   .el-dialog__footer {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
     padding: 10px 14px 14px;
+  }
+
+  .el-dialog__footer .el-button {
+    margin-left: 0;
   }
 
   .el-message-box {
@@ -368,7 +468,7 @@ blockquote {
   }
 
   .el-dropdown-menu__item {
-    min-height: 44px;
+    min-height: 36px;
   }
 
   .el-select-dropdown,
@@ -400,6 +500,61 @@ blockquote {
     -webkit-overflow-scrolling: touch;
   }
 
+  .el-main .v-md-editor-preview table,
+  .el-main .markdown-body table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .el-descriptions__body,
+  .el-scrollbar,
+  .el-tabs,
+  .el-collapse,
+  .el-upload,
+  .el-upload-dragger {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .el-descriptions__body {
+    overflow-x: auto;
+  }
+
+  /* Markdown 编辑器在窄屏改为上下分栏，避免编辑区和预览区各自只剩半屏宽度。 */
+  .el-main .v-md-editor {
+    height: 760px !important;
+    min-width: 0;
+  }
+
+  .el-main .v-md-editor__toolbar {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .el-main .v-md-editor__main {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: repeat(2, minmax(280px, 1fr));
+  }
+
+  .el-main .v-md-editor__editor-wrapper,
+  .el-main .v-md-editor__preview-wrapper {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+  }
+
+  .el-main .v-md-editor__preview-wrapper {
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .el-main .v-md-editor__editor-wrapper:only-child,
+  .el-main .v-md-editor__preview-wrapper:only-child {
+    grid-row: 1 / -1;
+  }
+
   img,
   video,
   iframe,
@@ -413,8 +568,70 @@ blockquote {
   }
 
   #footer {
+    height: auto;
     font-size: 12px;
     padding: 0 8px max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 768px) and (hover: none) and (pointer: coarse) {
+  .el-button:not(.is-link),
+  .el-input__wrapper,
+  .el-select__wrapper,
+  .el-input-number,
+  .el-date-editor,
+  .el-dropdown-menu__item,
+  .el-pagination button,
+  .el-pager li {
+    min-height: 44px;
+  }
+
+  .el-pagination button,
+  .el-pager li {
+    min-width: 44px;
+  }
+}
+
+/* Element Plus keeps a seven-page pager even when the available content area
+   cannot contain it.  On phones retain the essential,
+   keyboard-accessible previous/current/next controls instead of centering a
+   wider strip partly outside the viewport. */
+@media (max-width: 480px) {
+  .el-pagination {
+    width: 100%;
+    padding: 0 !important;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .el-pagination .el-pagination__total,
+  .el-pagination .el-pagination__sizes,
+  .el-pagination .el-pagination__jump,
+  .el-pager li:not(.is-active) {
+    display: none !important;
+  }
+
+  .el-pagination .el-pager {
+    width: auto !important;
+    min-width: 0 !important;
+    flex: 0 0 auto;
+  }
+
+  .el-pagination .btn-prev,
+  .el-pagination .btn-next,
+  .el-pagination .el-pager li.is-active {
+    margin: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 </style>

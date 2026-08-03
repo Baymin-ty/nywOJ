@@ -1,5 +1,24 @@
 <template>
   <div class="sv-page">
+    <div v-if="streamError && hasTaken" class="stream-warning" role="status">
+      <span>{{ streamError }}</span>
+      <el-button type="warning" plain @click="retryStream">重新连接</el-button>
+    </div>
+
+    <el-card v-if="streamError && !hasTaken" class="box-card stream-error-card" shadow="never" role="alert">
+      <el-result icon="error" title="无法加载提交详情" :sub-title="streamError">
+        <template #extra>
+          <el-button @click="$router.push('/submission')">返回提交列表</el-button>
+          <el-button type="primary" @click="retryStream">重新加载</el-button>
+        </template>
+      </el-result>
+    </el-card>
+
+    <el-card v-else-if="!hasTaken" class="box-card summary-card" shadow="never" v-loading="true">
+      <div class="summary-loading" aria-label="正在加载提交详情"></div>
+    </el-card>
+
+    <template v-else>
     <el-card class="box-card summary-card" shadow="hover" v-loading="!hasTaken">
       <div v-if="!hasTaken" class="summary-loading"></div>
       <div v-else class="summary-wrap">
@@ -175,6 +194,7 @@
           <div v-if="isLive" class="live-strip"><span></span></div>
         </template>
         <el-table
+          class="mobile-scroll-table"
           v-if="!isErrorReport && !submissionInfo.done"
           :data="submissionInfo.singleCaseResult" height="auto" :row-class-name="tableRowClassName"
           :cell-style="cellStyle" :header-cell-style="{ textAlign: 'center' }">
@@ -349,6 +369,7 @@
           </el-timeline-item>
         </el-timeline>
       </el-card>
+    </template>
   </div>
 </template>
 
@@ -359,6 +380,8 @@ import monacoEditor from '@/components/monacoEditor.vue'
 import caseDisplay from './caseDisplay.vue'
 
 const LIVE_STATES = new Set(['Waiting', 'Pending', 'Rejudging']);
+const STREAM_FIRST_PAYLOAD_TIMEOUT = 15000;
+const MAX_STREAM_FAILURES = 4;
 
 export default {
   name: "submissionView",
@@ -375,6 +398,8 @@ export default {
       stream: null,
       streamRetry: 0,
       retryTimer: null,
+      streamWatchdog: null,
+      streamError: '',
       // Tracks caseIds present in the previous payload so we can flash newly
       // arrived rows in the test-points table without re-rendering everything.
       seenCaseIds: new Set(),
@@ -916,37 +941,70 @@ export default {
       this.canRejudge = !!info.canRejudge;
       this.rebuildAnswerFiles(info);
     },
+    clearStreamWatchdog() {
+      if (this.streamWatchdog) {
+        clearTimeout(this.streamWatchdog);
+        this.streamWatchdog = null;
+      }
+    },
+    handleStreamFailure(es, detail) {
+      if (!this.mounted || this.stream !== es) return;
+      this.clearStreamWatchdog();
+      es.close();
+      this.stream = null;
+      this.streamRetry += 1;
+
+      if (this.streamRetry >= MAX_STREAM_FAILURES) {
+        this.streamError = this.hasTaken
+          ? `${detail}。当前显示最近一次收到的数据，请手动重新连接。`
+          : `${detail}。多次自动重试仍未成功，请检查网络后重新加载。`;
+        return;
+      }
+
+      const delay = 1000 * this.streamRetry;
+      this.streamError = this.hasTaken
+        ? `${detail}，将在 ${this.streamRetry} 秒后自动重新连接。当前数据可能不是最新状态。`
+        : `${detail}，将在 ${this.streamRetry} 秒后自动重试。`;
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        if (this.mounted) this.openStream();
+      }, delay);
+    },
     openStream() {
       this.closeStream();
       const path = this.isContest ? '/api/contest/streamSubmission' : '/api/judge/streamSubmission';
       const url = `${path}?sid=${encodeURIComponent(this.sid)}`;
       const es = new EventSource(url, { withCredentials: true });
       this.stream = es;
+      this.streamWatchdog = setTimeout(() => {
+        this.handleStreamFailure(es, '连接超时，尚未收到提交数据');
+      }, STREAM_FIRST_PAYLOAD_TIMEOUT);
 
       const onPayload = (ev) => {
-        try { this.applySubmissionInfo(JSON.parse(ev.data)); }
+        if (this.stream !== es) return;
+        try {
+          this.applySubmissionInfo(JSON.parse(ev.data));
+          this.clearStreamWatchdog();
+          this.streamRetry = 0;
+          this.streamError = '';
+        }
         catch (e) { console.error('SSE payload parse err', e); }
       };
       es.addEventListener('snapshot', onPayload);
       es.addEventListener('update', onPayload);
 
       es.onerror = () => {
-        if (!this.mounted) return;
-        // EventSource has built-in reconnection while readyState===CONNECTING.
-        // If it lands in CLOSED (e.g. server returned non-2xx), back off and
-        // re-open manually so a transient blip doesn't strand the page on
-        // stale data.
-        if (es.readyState === EventSource.CLOSED && this.stream === es) {
-          this.streamRetry = Math.min(this.streamRetry + 1, 5);
-          const delay = 1000 * this.streamRetry;
-          this.retryTimer = setTimeout(() => {
-            this.retryTimer = null;
-            if (this.mounted) this.openStream();
-          }, delay);
-        }
+        this.handleStreamFailure(es, '实时连接中断');
       };
     },
+    retryStream() {
+      this.closeStream();
+      this.streamRetry = 0;
+      this.streamError = '';
+      this.openStream();
+    },
     closeStream() {
+      this.clearStreamWatchdog();
       if (this.retryTimer) {
         clearTimeout(this.retryTimer);
         this.retryTimer = null;
@@ -1054,6 +1112,33 @@ export default {
   margin: 10px;
   text-align: left;
   border-radius: 10px;
+}
+
+.stream-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px;
+  padding: 12px 16px;
+  border: 1px solid #f3d19e;
+  border-radius: 8px;
+  background: #fdf6ec;
+  color: #b88230;
+  text-align: left;
+}
+
+.stream-warning span {
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.stream-warning .el-button {
+  flex-shrink: 0;
+}
+
+.stream-error-card {
+  border-color: #fde2e2;
 }
 
 /* ---- 顶部概要卡片 ---- */
@@ -1176,6 +1261,15 @@ export default {
 }
 
 @media (max-width: 768px) {
+  .stream-warning {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .stream-warning .el-button {
+    min-height: 44px;
+  }
+
   .summary-wrap {
     flex-direction: column;
     align-items: stretch;

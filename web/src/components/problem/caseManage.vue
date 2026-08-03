@@ -46,16 +46,16 @@
           <span class="ov-label">题型</span>
           <span class="ov-value">{{ health.problemType || '…' }}</span>
         </div>
-        <div class="ov-item ov-clickable" @click="activeTab = 'data'">
+        <button type="button" class="ov-item ov-clickable" @click="activeTab = 'data'">
           <span class="ov-label">测试点</span>
           <span class="ov-value">{{ cases.length }} 个 · {{ subtask.length }} 个子任务</span>
-        </div>
-        <div class="ov-item ov-clickable" @click="activeTab = 'health'">
+        </button>
+        <button type="button" class="ov-item ov-clickable" @click="activeTab = 'health'">
           <span class="ov-label">体检</span>
           <el-tag v-if="health.summary && health.summary.error" type="danger" size="small">{{ health.summary.error }} 项错误</el-tag>
           <el-tag v-else-if="health.summary && health.summary.warn" type="warning" size="small">{{ health.summary.warn }} 项警告</el-tag>
           <el-tag v-else type="success" size="small">正常</el-tag>
-        </div>
+        </button>
         <div class="ov-flow">建议流程：① 评测流程 → ② 测试数据 → ③ 样例 → ④ 数据体检</div>
       </div>
 
@@ -118,7 +118,7 @@
                 </el-button>
               </div>
             </div>
-            <el-table :data="this.subtask" style="padding-bottom: 5px;" :header-cell-style="{ textAlign: 'center' }"
+            <el-table class="mobile-scroll-table subtask-table" :data="this.subtask" style="padding-bottom: 5px;" :header-cell-style="{ textAlign: 'center' }"
               :cell-style="{ textAlign: 'center' }">
               <el-table-column fixed="left" label="删除" min-width="10%">
                 <template #default="scope">
@@ -204,9 +204,9 @@
                 <div class="subtask">
                   <el-input v-model="i.subtaskId">
                     <template #prepend>
-                      <el-popover placement="left" :width="320" trigger="hover">
+                      <el-popover placement="left" :width="320" trigger="click">
                         <template #reference>
-                          <span>子任务编号</span>
+                          <button type="button" class="subtask-tool-trigger">子任务编号</button>
                         </template>
                         <span>将 </span>
                         <el-input v-model="tool.left" style="width: 50px" placeholder="[" />
@@ -758,11 +758,26 @@ export default {
 }
 
 .ov-clickable {
+  padding: 0;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
 }
 
 .ov-clickable:hover .ov-value {
   color: #409eff;
+}
+
+.subtask-tool-trigger {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
 }
 
 .ov-label {
@@ -1058,6 +1073,10 @@ pre {
     margin-left: 0;
   }
 
+  .ov-clickable {
+    min-height: 44px;
+  }
+
   .health-summary {
     align-items: flex-start;
     flex-direction: column;
@@ -1088,6 +1107,14 @@ pre {
     width: 100%;
     margin-left: 0;
     margin-top: 8px;
+  }
+
+  .subtask-table {
+    --mobile-table-min-width: 760px;
+  }
+
+  .subtask-tool-trigger {
+    min-height: 40px;
   }
 }
 </style>

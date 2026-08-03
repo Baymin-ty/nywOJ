@@ -44,7 +44,7 @@
         </div>
       </div>
 
-      <el-table :data="submissions" v-loading="loading" height="600px" :cell-style="cellStyle" empty-text="暂无 AC 统计记录">
+      <el-table class="desktop-stat-table" :data="submissions" v-loading="loading" height="600px" :cell-style="cellStyle" empty-text="暂无 AC 统计记录">
         <el-table-column prop="rank" label="#" width="80" />
         <el-table-column prop="name" label="用户" width="150">
           <template #default="scope">
@@ -80,6 +80,47 @@
         <el-table-column prop="submitTime" label="提交时间" width="185" />
         <el-table-column prop="machine" label="评测机" min-width="110" />
       </el-table>
+
+      <div class="mobile-stat-list" v-loading="loading">
+        <article v-for="row in submissions" :key="row.sid" class="mobile-stat-card">
+          <header class="mobile-stat-head">
+            <span class="rank-badge">#{{ row.rank }}</span>
+            <router-link class="rlink mobile-stat-user" :to="'/user/' + row.uid">{{ row.name }}</router-link>
+            <router-link class="rlink mobile-stat-sid" :to="'/submission/' + row.sid">提交 #{{ row.sid }}</router-link>
+          </header>
+          <dl class="mobile-stat-grid">
+            <div>
+              <dt>状态</dt>
+              <dd :style="{ color: resultColor(row) }">{{ row.judgeResult }}</dd>
+            </div>
+            <div>
+              <dt>分数</dt>
+              <dd :style="{ color: scoreValueColor(row) }">{{ row.score }}</dd>
+            </div>
+            <div>
+              <dt>榜单指标</dt>
+              <dd>{{ metricText(row) }}</dd>
+            </div>
+            <div>
+              <dt>总用时</dt>
+              <dd>{{ row.time }} ms</dd>
+            </div>
+            <div>
+              <dt>内存</dt>
+              <dd>{{ row.memory }}</dd>
+            </div>
+            <div>
+              <dt>语言 / 长度</dt>
+              <dd>{{ row.lang == null ? '答案' : langName(row.lang) }} / {{ row.codeLength }} B</dd>
+            </div>
+          </dl>
+          <footer class="mobile-stat-foot">
+            <span>{{ row.submitTime }}</span>
+            <span v-if="row.machine">{{ row.machine }}</span>
+          </footer>
+        </article>
+        <el-empty v-if="!loading && !submissions.length" description="暂无 AC 统计记录" />
+      </div>
     </el-card>
   </div>
 </template>
@@ -202,6 +243,12 @@ export default {
       }
       return style;
     },
+    resultColor(row) {
+      return resColor[row.judgeResult] || '#606266';
+    },
+    scoreValueColor(row) {
+      return scoreColor[Math.floor(Number(row.score || 0) / 10)] || '#606266';
+    },
   },
   async mounted() {
     this.pid = Number(this.$route.params.pid);
@@ -283,6 +330,10 @@ export default {
   font-weight: 700;
 }
 
+.mobile-stat-list {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .box-card {
     margin: 0;
@@ -295,7 +346,20 @@ export default {
   }
 
   .score-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .score-card {
+    padding: 9px 6px;
+  }
+
+  .score-label {
+    font-size: 12px;
+  }
+
+  .score-value {
+    font-size: 20px;
   }
 
   .toolbar :deep(.el-radio-group) {
@@ -308,6 +372,84 @@ export default {
   .card-header :deep(.el-button-group) {
     max-width: 100%;
     flex-wrap: wrap;
+  }
+
+  .desktop-stat-table {
+    display: none;
+  }
+
+  .mobile-stat-list {
+    display: grid;
+    gap: 10px;
+    min-height: 80px;
+    text-align: left;
+  }
+
+  .mobile-stat-card {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 10px;
+    background: var(--el-bg-color);
+  }
+
+  .mobile-stat-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .rank-badge {
+    color: var(--el-text-color-secondary);
+    font-weight: 700;
+  }
+
+  .mobile-stat-user,
+  .mobile-stat-sid {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-stat-sid {
+    font-size: 13px;
+    text-align: right;
+  }
+
+  .mobile-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin: 12px 0;
+  }
+
+  .mobile-stat-grid div,
+  .mobile-stat-grid dd {
+    min-width: 0;
+  }
+
+  .mobile-stat-grid dt {
+    margin-bottom: 2px;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+  }
+
+  .mobile-stat-grid dd {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-stat-foot {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
   }
 }
 </style>

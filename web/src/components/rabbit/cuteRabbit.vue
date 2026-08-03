@@ -12,9 +12,9 @@
             <img class="round" :alt="pic[opt].name" :src="pic[opt].loc">
           </el-button>
           <h1 class="rainbow" style="font-size: 35px;">
-            <span @click="opt = (opt + 1) % tot">
+            <button type="button" class="rabbit-cycle" @click="opt = (opt + 1) % tot">
               你点了兔兔 {{ cnt }} 下
-            </span>
+            </button>
           </h1>
         </el-card>
       </el-col>
@@ -31,15 +31,15 @@
               </el-button>
             </div>
           </template>
-          <el-table v-loading="!finished" :data="info" height="600px" :row-class-name="tableRowClassName"
+          <el-table class="mobile-scroll-table" v-loading="!finished" :data="info" height="600px" :row-class-name="tableRowClassName"
             :cell-style="cellStyle" :header-cell-style="{ textAlign: 'center' }">
             <el-table-column prop="id" label="#" min-width="13%" />
             <el-table-column prop="time" label="点击时间" min-width="25%" />
             <el-table-column prop="name" label="用户名" min-width="17%">
               <template #default="scope">
-                <span style="cursor: pointer;" @click="this.$router.push('/user/' + scope.row.uid)">
+                <router-link class="rlink" :to="'/user/' + scope.row.uid">
                   {{ scope.row.name }}
-                </span>
+                </router-link>
               </template>
             </el-table-column>
             <el-table-column prop="ip" label="IP" min-width="20%" />
@@ -140,7 +140,7 @@ export default {
   },
   mounted() {
     this.uid = this.$store.state.uid;
-    this.name = this.$store.state.name;
+    this.name = this.uid ? this.$store.state.name : "请登录";
     this.getCnt();
     this.all();
   },
@@ -179,6 +179,22 @@ export default {
   height: 20px;
 }
 
+.rabbit-cycle {
+  min-height: 44px;
+  padding: 4px 8px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.rabbit-cycle:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 2px;
+}
+
 a {
   color: #2d8cf0 !important;
   background: 0 0;
@@ -211,6 +227,10 @@ a {
     min-height: 24px;
     flex-wrap: wrap;
     gap: 8px;
+  }
+
+  .card-header :deep(.el-button) {
+    min-height: 44px;
   }
 
   .rainbow {

@@ -128,7 +128,7 @@ export default {
 }
 
 .sample-pre {
-  min-height: 44px;
+  min-height: 34px;
   max-height: 260px;
   margin: 0;
   padding: 10px 12px;

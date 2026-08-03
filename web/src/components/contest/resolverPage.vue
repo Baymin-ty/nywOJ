@@ -1,11 +1,30 @@
 <template>
-  <div class="resolver-page" tabindex="0">
+  <div class="resolver-page" tabindex="0" aria-label="比赛滚榜">
     <div class="rsv-header">
       <div class="rsv-title">{{ title }} — 滚榜</div>
-      <div class="rsv-hint">
-        <span>空格/→ 下一步</span><span>← 回退</span>
-        <span>A 自动播放{{ autoPlaying ? `（${(autoMs / 1000).toFixed(1)}s，+/- 调速）` : '' }}</span>
-        <span>Esc 退出</span>
+      <div class="rsv-controls" role="toolbar" aria-label="滚榜控制">
+        <el-button-group>
+          <el-button :disabled="!history.length" title="回退（左方向键）" aria-label="回退" @click="stopAuto(); back()">
+            <el-icon><RefreshLeft /></el-icon>
+          </el-button>
+          <el-button type="primary" :disabled="finished || !!error" title="下一步（空格或右方向键）" aria-label="下一步" @click="stopAuto(); step()">
+            <el-icon><ArrowRight /></el-icon>
+          </el-button>
+          <el-button :type="autoPlaying ? 'success' : ''" :disabled="finished || !!error"
+            title="自动播放（A）" :aria-label="autoPlaying ? '暂停自动播放' : '开始自动播放'" @click="toggleAuto">
+            <el-icon><VideoPlay /></el-icon>
+          </el-button>
+          <el-button :disabled="autoMs >= 5000" title="减慢自动播放" aria-label="减慢自动播放" @click="setSpeed(200)">
+            <el-icon><Remove /></el-icon>
+          </el-button>
+          <el-button :disabled="autoMs <= 300" title="加快自动播放" aria-label="加快自动播放" @click="setSpeed(-200)">
+            <el-icon><Plus /></el-icon>
+          </el-button>
+          <el-button title="退出滚榜（Esc）" aria-label="退出滚榜" @click="exit">
+            <el-icon><Close /></el-icon>
+          </el-button>
+        </el-button-group>
+        <span v-if="autoPlaying" class="rsv-speed" aria-live="polite">{{ (autoMs / 1000).toFixed(1) }}s</span>
         <el-tag v-if="finished" type="success" effect="dark">滚榜完成</el-tag>
       </div>
     </div>
@@ -206,13 +225,19 @@ export default {
       this.autoMs = Math.min(5000, Math.max(300, this.autoMs + delta));
       if (this.autoPlaying) { this.stopAuto(); this.toggleAuto(); }
     },
+    exit() {
+      this.stopAuto();
+      this.$router.push(`/contest/${this.cid}?tab=rank`);
+    },
     onKey(e) {
+      const target = e.target;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(target.tagName))) return;
       if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); this.stopAuto(); this.step(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); this.stopAuto(); this.back(); }
       else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); this.toggleAuto(); }
       else if (e.key === '+' || e.key === '=') this.setSpeed(-200);
       else if (e.key === '-') this.setSpeed(200);
-      else if (e.key === 'Escape') this.$router.push(`/contest/${this.cid}?tab=rank`);
+      else if (e.key === 'Escape') this.exit();
     },
   },
   mounted() {
@@ -255,12 +280,17 @@ export default {
   font-weight: 700;
 }
 
-.rsv-hint {
+.rsv-controls {
   display: flex;
-  gap: 14px;
+  gap: 10px;
   color: #8b949e;
   font-size: 13px;
   align-items: center;
+}
+
+.rsv-speed {
+  min-width: 34px;
+  font-variant-numeric: tabular-nums;
 }
 
 .rsv-error {
@@ -279,6 +309,19 @@ export default {
   margin-bottom: 4px;
   background: #161b22;
   transition: background 0.3s, box-shadow 0.3s;
+}
+
+.rsv-board {
+  max-width: 100%;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.rsv-board .rsv-row,
+.rsv-board > div {
+  min-width: max-content;
 }
 
 .rsv-head-row {
@@ -399,7 +442,44 @@ export default {
 }
 
 @media (max-width: 768px) {
+  .resolver-page {
+    padding: calc(12px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      calc(28px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .rsv-header {
+    align-items: stretch;
+    flex-direction: column;
+    margin-bottom: 12px;
+  }
+
+  .rsv-controls {
+    justify-content: space-between;
+  }
+
+  .rsv-controls .el-button-group {
+    display: flex;
+    flex: 1;
+  }
+
+  .rsv-controls .el-button {
+    flex: 1;
+    min-width: 42px;
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+
+  .rsv-row {
+    padding-inline: 8px;
+  }
+
   .rsv-cell { flex-basis: 52px; }
   .rsv-title { font-size: 19px; }
+
+  .rsv-champion-banner {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 12px;
+    font-size: 18px;
+  }
 }
 </style>
