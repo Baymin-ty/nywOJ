@@ -560,7 +560,17 @@ export default {
     currentJson() { return JSON.stringify(this.profile); },
     dirty() { return this.currentJson !== this.savedJson; },
     assetDirty() { return this.assetContent !== this.assetSavedContent; },
-    assetNames() { return (this.profile.assets || []).map(a => a.name); },
+    // profile.assets 里登记过的资产（预设自带的 checker.cpp / grader.cpp…）
+    declaredAssetNames() { return (this.profile.assets || []).map(a => a.name); },
+    // 真正可以被引用的资产 = 磁盘上真实存在的文件 ∪ profile 里登记的。
+    // 资产不止从设计器里来：AI 出题会写 std.cpp / ai-generator.cpp，数据 ZIP 里也能
+    // 带 checker/interactor，这些都不在 profile.assets 里。只按登记表列，选编译输入
+    // 时就会「找不到」那些文件（左边资产列表里明明看得见）。
+    assetNames() {
+      const names = (this.assets || []).map(a => a.name);
+      for (const n of this.declaredAssetNames) if (!names.includes(n)) names.push(n);
+      return names;
+    },
     // 具名的提交文件（可作为编译输入）；主代码用 `submit.main` 引用，不在此列
     submitNames() {
       return (this.profile.submit.files || [])
@@ -804,30 +814,29 @@ export default {
         this.assetSaving = false;
       }
     },
+    // 登记到 profile.assets；文件还不存在时才落一个空文件——磁盘上已经有的
+    // （AI 写的 std.cpp、ZIP 带进来的 checker…）绝不能拿空内容覆盖掉。
+    async declareAsset(name) {
+      if (!this.declaredAssetNames.includes(name)) this.profile.assets.push({ name, role: 'other' });
+      if ((this.assets || []).some(a => a.name === name)) return;
+      await axios.post('/api/problem/saveAsset', { pid: this.pid, name, content: '' });
+      await this.refreshAssets();
+    },
     async addAsset() {
       const name = (this.newAssetName || '').trim();
       if (!name) return;
       if (!/^[A-Za-z0-9._-]{1,64}$/.test(name)) { this.$message.error('文件名非法'); return; }
-      // 注册到 assets[] 元数据 + 落一个空文件，便于立即编辑
-      if (!this.assetNames.includes(name)) this.profile.assets.push({ name, role: 'other' });
       try {
-        await axios.post('/api/problem/saveAsset', { pid: this.pid, name, content: '' });
+        await this.declareAsset(name);
         this.newAssetName = '';
-        await this.refreshAssets();
         this.openAsset(name);
       } catch (e) {
         this.$message.error('新建资产失败');
       }
     },
     async ensureAsset(name) {
-      if (this.assetNames.includes(name)) {
-        await this.openAsset(name);
-        return;
-      }
-      this.profile.assets.push({ name, role: 'other' });
       try {
-        await axios.post('/api/problem/saveAsset', { pid: this.pid, name, content: '' });
-        await this.refreshAssets();
+        await this.declareAsset(name);
         await this.openAsset(name);
       } catch (e) {
         this.$message.error('创建资产失败');
@@ -908,10 +917,13 @@ export default {
         delete c.artifacts;
         delete c.runArgs;
       } else {
-        // 自定义：默认带上资产 + 选手主代码作为输入，命令给个 g++ 起手式。
+        // 自定义：默认带上「登记过的资产」+ 选手主代码作为输入，命令给个 g++ 起手式。
+        // 只用登记过的——磁盘上还躺着 std.cpp / ai-generator.cpp 这类和编译无关的
+        // 文件，它们能在下拉里选，但不该被自动塞进编译命令。
         // 主代码用 {source} 引用，这样换语言时命令不用改文件名。
-        const assetCpp = this.assetNames.find(n => /\.(cpp|cc|cxx)$/i.test(n));
-        c.inputs = [...this.assetNames, ...this.submitNames, 'submit.main'];
+        const declared = this.declaredAssetNames;
+        const assetCpp = declared.find(n => /\.(cpp|cc|cxx)$/i.test(n));
+        c.inputs = [...declared, ...this.submitNames, 'submit.main'];
         c.command = ['g++', '-O2', '-std=c++14', '-DONLINE_JUDGE',
           assetCpp || '{source}', '-o', '{output}'];
       }

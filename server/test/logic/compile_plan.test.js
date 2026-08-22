@@ -15,6 +15,7 @@ const {
   resolveCompileStep, primarySourceName, profileLanguageNames, profileLangMask, cacheSlot,
 } = require('../../api/judge/compilePlan');
 const { buildPreset, validateProfile, profileHealth } = require('../../api/problem/judgeProfile');
+const { refreshLanguageIds, languageId } = require('../../api/judge/languages');
 
 let pass = 0, fail = 0;
 const ok = (n) => { pass++; console.log(`  ok  ${n}`); };
@@ -149,12 +150,47 @@ const run = () => {
     p.submit.files.push({ kind: 'source', label: '附加', name: { 'C++': 'extra.cpp' } });
   }, '附加槽不允许按语言命名', '只有主代码槽');
   bad((p) => { p.compile[0].command = {}; }, '空的按语言配置被拒', '不能为空');
+
+  // ---- 磁盘上已存在的资产可以直接作为编译输入 ----
+  // AI 出题写的 std.cpp、数据 ZIP 带进来的 checker 都不在 profile.assets 里，
+  // 但 worker 编译时是照文件名去磁盘读的，配置里引用它们必须是合法的。
+  const undeclared = dualFunctionProfile();
+  undeclared.compile[0].inputs['C++'] = ['grader.cpp', 'problem.h', 'std.cpp', 'submit.main'];
+  assert(!validateProfile(undeclared).ok, '既没登记又不在磁盘上的输入仍然被拒');
+  assert(validateProfile(undeclared, { existingAssets: ['std.cpp'] }).ok,
+    '磁盘上真实存在的资产可以作为编译输入');
+  assert(profileHealth(undeclared, ['grader.cpp', 'problem.h', 'grader.py', 'std.cpp']).ok,
+    '体检同样认可磁盘上的资产');
+
+  // ---- 语言掩码按数据库里的 languages.id 算 ----
+  // 生产库的 id 3 被历史语言占着，C 落在 id 4；按本文件的默认 id 算掩码，
+  // 题目开了 C11 也会被判成「非法语言」。
+  const fakeDb = (rows) => ({ query: async () => rows });
+  return refreshLanguageIds(fakeDb([
+    { id: 1, name: 'C++' }, { id: 2, name: 'Python3' },
+    { id: 3, name: 'Baltamatica' }, { id: 4, name: 'C' },
+  ])).then(async () => {
+    assertEq(languageId('C'), 4, 'C 的 id 取自数据库');
+    const mask = profileLangMask(buildPreset('traditional'));
+    assert(!!(mask & (1 << 4)), '传统题掩码含数据库 id=4 的 C');
+    assert(!(mask & (1 << 3)), '掩码不占用别的语言的位');
+    // 题目开了 C++ + C11（掩码 = 1<<1 | 1<<4 = 18）→ 交集里 C 必须还在
+    assertEq(18 & mask, 18, '题目允许的 C11 不会被评测流程掩码抹掉');
+    const h = profileHealth(buildPreset('traditional'), [], 18);
+    assertDeep(h.warnings, [], '体检不再把 C11 报成「未配置编译命令」');
+    // 复原成默认 id，避免影响别的用例
+    await refreshLanguageIds(fakeDb([
+      { id: 1, name: 'C++' }, { id: 2, name: 'Python3' }, { id: 3, name: 'C' },
+    ]));
+  });
 };
 
-try {
-  run();
-} catch (e) {
-  ko('unexpected exception', (e && e.stack) || String(e));
-}
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+const finish = () => {
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+};
+
+Promise.resolve()
+  .then(run)
+  .catch((e) => ko('unexpected exception', (e && e.stack) || String(e)))
+  .then(finish);

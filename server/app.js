@@ -169,7 +169,13 @@ process.on('uncaughtException', (err) => {
 
 const { attach: attachIdeWs } = require('./api/judge/ideSocket');
 
+// 语言目录：把 languages.js 里的语言同步进数据库，并把「本部署真实的
+// languages.id」读进内存缓存——语言掩码（problem.lang / contest.lang）按的就是
+// 这些 id，缺了它按默认 id 算会把 C11 之类的语言判成「非法语言」。
+const { syncLanguages } = require('./api/judge/languages');
+
 syncPermissionCatalog()
+  .then(() => syncLanguages(db))
   .then(() => {
     const server = app.listen(1234, () => {
       console.log('success!!!');
@@ -181,6 +187,6 @@ syncPermissionCatalog()
     require('./api/content/notificationScanner').start();
   })
   .catch((err) => {
-    console.error('permission catalog sync failed:', err && err.stack ? err.stack : err);
+    console.error('startup sync failed:', err && err.stack ? err.stack : err);
     process.exit(1);
   });

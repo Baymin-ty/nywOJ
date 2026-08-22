@@ -15,7 +15,7 @@
 // here so the two interpreters can't drift, and judgeProfile.js derives from it
 // which languages a problem can actually be submitted in.
 
-const { getLanguage, LANGUAGE_ROWS } = require('./languages');
+const { getLanguage, LANGUAGE_ROWS, languageBit } = require('./languages');
 
 const PRIMARY_INPUT = 'submit.main';   // inputs token for the contestant's main file
 const ANY_LANG = '*';                  // by-language map fallback key
@@ -110,9 +110,11 @@ const profileLanguageNames = (profile) => {
 };
 
 // Same set as a `1 << languages.id` bitmask, to intersect with problem.lang.
+// 位号取自数据库里的 languages.id（languageBit），不是 LANGUAGE_ROWS 的默认 id：
+// 两者在老库里会不一致，用默认 id 会把题目允许的语言算没了。
 const profileLangMask = (profile) => {
   const supported = new Set(profileLanguageNames(profile));
-  return LANGUAGE_ROWS.reduce((mask, row) => (supported.has(row.name) ? mask | (1 << row.id) : mask), 0);
+  return LANGUAGE_ROWS.reduce((mask, row) => (supported.has(row.name) ? mask | languageBit(row.name) : mask), 0);
 };
 
 // Whether the profile restricts languages at all (drives "本题支持的语言" hints).

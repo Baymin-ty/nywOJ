@@ -30,6 +30,7 @@ const {
   normalizeRelPath,
 } = require('./archive');
 const {
+  listImportedAssetNames,
   loadOrBuildCaseConfig,
   normalizeSingleRootFolder,
   parseJudgeProfileImport,
@@ -179,19 +180,6 @@ const signedExport = handler(async (req, res) => {
   return serveProblemExport(req, res, Number(access.pid), Number(access.uid));
 });
 
-const listImportedAssets = (root) => {
-  const names = [];
-  const checker = path.join(root, 'checker.cpp');
-  if (fs.existsSync(checker) && fs.statSync(checker).isFile()) names.push('checker.cpp');
-  const assetsDir = path.join(root, 'assets');
-  if (fs.existsSync(assetsDir)) {
-    for (const entry of fs.readdirSync(assetsDir, { withFileTypes: true })) {
-      if (entry.isFile()) names.push(entry.name);
-    }
-  }
-  return names;
-};
-
 const shouldLoadCaseConfig = (root, files) => {
   if (fs.existsSync(path.join(root, DATA_CONFIG_FILE))) return true;
   return files.some((rel) => !rel.startsWith('assets/') && /\.(in|out)$/i.test(rel));
@@ -219,7 +207,7 @@ const inspectImportPayload = async (root) => {
 
   const files = listFilesRecursive(root);
   const caseResult = shouldLoadCaseConfig(root, files) ? await loadOrBuildCaseConfig(root) : null;
-  const assets = listImportedAssets(root);
+  const assets = listImportedAssetNames(root);
   const { profileHealth } = require('./judgeProfile');
   const health = profileHealth(profileImport.profile, assets);
   const inventory = listFilesRecursive(root)

@@ -74,6 +74,9 @@ const LANGUAGES = {
   },
 };
 
+// `id` 只是**新建**这张表时希望用的编号。老库里这个号可能已经被别的语言占着
+// （生产库的 id 3 是历史遗留的 Baltamatica），syncLanguages 就只能给它另分配一个
+// id —— 所以本文件的 id 不等于该部署数据库里的 id。
 const LANGUAGE_ROWS = [
   { id: 1, name: 'C++', des: 'C++14', lang: 'cpp' },
   { id: 2, name: 'Python3', des: 'Python 3', lang: 'python' },
@@ -81,6 +84,53 @@ const LANGUAGE_ROWS = [
 ];
 
 const getLanguage = (name) => LANGUAGES[name] || null;
+
+// ---- 语言 id 缓存 ----------------------------------------------------------
+// 语言掩码（problem.lang / contest.lang / submission.lang）存的是 **数据库 id**
+// 的位——前端的下拉、提交接口拿到的都是 languages.id。所以服务端凡是「按语言算
+// 掩码」的地方都必须用数据库里的真实 id，用上面那份默认 id 会算错：C 在生产库
+// 是 id 4，按默认 id 3 算出来的掩码永远和题目的 lang 对不上，C11 就成了「非法
+// 语言」。这里缓存一份 name → id，启动时（syncLanguages）刷新一次。
+const DEFAULT_LANG_IDS = new Map(LANGUAGE_ROWS.map((row) => [row.name, row.id]));
+let langIds = new Map(DEFAULT_LANG_IDS);
+let langIdsPromise = null;
+
+// problem.lang 是有符号 INT：只有第 0..30 位能安全存放（1 << 31 是负数）。
+const MAX_LANG_BIT = 30;
+
+const languageId = (name) => {
+  const id = langIds.get(name);
+  return Number.isSafeInteger(id) ? id : null;
+};
+
+// 该语言在掩码里的位。id 超出可表示范围时返回 0（当作「没有位」），
+// 免得算出负掩码把别的语言也带进来。
+const languageBit = (name) => {
+  const id = languageId(name);
+  return id != null && id >= 0 && id <= MAX_LANG_BIT ? (1 << id) : 0;
+};
+
+// LANGUAGE_ROWS，但 id 换成本部署数据库里的真实 id。
+const languageRows = () => LANGUAGE_ROWS.map((row) => ({ ...row, id: languageId(row.name) ?? row.id }));
+
+const refreshLanguageIds = async (db) => {
+  const rows = await db.query('SELECT id,name FROM languages');
+  const next = new Map(DEFAULT_LANG_IDS);
+  for (const row of rows || []) {
+    const id = Number(row && row.id);
+    if (row && typeof row.name === 'string' && Number.isSafeInteger(id)) next.set(row.name, id);
+  }
+  langIds = next;
+  return langIds;
+};
+
+// 幂等：第一次调用去数据库读，之后复用。失败不缓存，下次再试（此时仍用默认 id）。
+const ensureLanguageIds = (db) => {
+  if (!langIdsPromise) {
+    langIdsPromise = refreshLanguageIds(db).catch((err) => { langIdsPromise = null; throw err; });
+  }
+  return langIdsPromise;
+};
 
 const syncLanguages = async (db) => {
   for (const row of LANGUAGE_ROWS) {
@@ -96,6 +146,8 @@ const syncLanguages = async (db) => {
       await db.query('INSERT INTO languages(name,des,lang) VALUES (?,?,?)', [row.name, row.des, row.lang]);
     }
   }
+  langIdsPromise = refreshLanguageIds(db);
+  await langIdsPromise;
 };
 
 module.exports = {
@@ -108,6 +160,12 @@ module.exports = {
   compileStdioFiles,
   LANGUAGES,
   LANGUAGE_ROWS,
+  MAX_LANG_BIT,
+  languageId,
+  languageBit,
+  languageRows,
+  refreshLanguageIds,
+  ensureLanguageIds,
   getLanguage,
   syncLanguages,
 };

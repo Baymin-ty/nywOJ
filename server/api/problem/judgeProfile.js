@@ -19,7 +19,7 @@ const { getFile, setFile } = require('../../file');
 const storage = require('../../storage');
 const { recordEvent } = require('../../static');
 const { problemAuth } = require('./core');
-const { LANGUAGE_ROWS, GCC_GUARD } = require('../judge/languages');
+const { LANGUAGE_ROWS, GCC_GUARD, languageBit, languageRows, ensureLanguageIds } = require('../judge/languages');
 const {
   PRIMARY_INPUT, ANY_LANG, isLangMap,
   primarySourceName, slotDisplayName, resolveCompileStep,
@@ -283,7 +283,7 @@ const profileHealth = (profile, existingAssets = [], langMask = null) => {
   if (!profile || typeof profile !== 'object') {
     return { ok: false, errors: ['profile 为空或非对象'], warnings };
   }
-  const v = validateProfile(profile);
+  const v = validateProfile(profile, { existingAssets });
   if (!v.ok) errors.push(...v.errors);
 
   // 语言覆盖：编译步骤按语言分支时，题目「允许语言」里没被覆盖的语言提交会被拒绝。
@@ -291,7 +291,7 @@ const profileHealth = (profile, existingAssets = [], langMask = null) => {
   const isCode = ((profile.submit && profile.submit.mode) || 'code') === 'code';
   if (isCode && !supported.length) errors.push('没有任何语言可用于本题（检查编译步骤的语言分支）');
   if (isCode && supported.length && langMask != null) {
-    const enabled = LANGUAGE_ROWS.filter((row) => (1 << row.id) & langMask);
+    const enabled = LANGUAGE_ROWS.filter((row) => languageBit(row.name) & langMask);
     const blocked = enabled.filter((row) => !supported.includes(row.name)).map((row) => row.name);
     if (blocked.length) {
       warnings.push(`题目允许的语言 ${blocked.join('、')} 未配置编译命令，选手选它们会被拒绝提交（当前支持: ${supported.join('、')}）`);
@@ -483,8 +483,13 @@ const slotNames = (name) => {
   return [];
 };
 
-const validateProfile = (profile) => {
+// `opts.existingAssets` = 磁盘上真实存在的资产名（listAssetsOf）。资产可以不经过
+// 设计器落到 data/<pid>/assets（AI 出题写 std.cpp / ai-generator.cpp、数据 ZIP 里
+// 带的 checker、hack 用的 std.cpp…），它们不在 profile.assets 里，但 worker 编译时
+// 是直接按文件名去磁盘读的——所以只要文件在，就允许被编译步骤引用。
+const validateProfile = (profile, opts = {}) => {
   const errors = [];
+  const existingAssets = Array.isArray(opts.existingAssets) ? opts.existingAssets : [];
   if (!profile || typeof profile !== 'object') return { ok: false, errors: ['profile 不是对象'] };
   if (profile.version !== PROFILE_VERSION) errors.push(`version 必须为 ${PROFILE_VERSION}`);
 
@@ -533,6 +538,7 @@ const validateProfile = (profile) => {
     if (badName(a && a.name)) { errors.push(`assets 名非法: ${a && a.name}`); continue; }
     inputNames.add(a.name);
   }
+  for (const name of existingAssets) if (!badName(name)) inputNames.add(name);
 
   // compile：把 inputs（submit 文件名 / `submit.main` / 资产名）按 command 编译成
   // 产物。每个字段都可以按语言分支，所以逐语言解析后再校验解析结果。
@@ -675,6 +681,7 @@ exports.listAssetsOf = listAssetsOf;
 exports.getJudgeProfile = handler(async (req, res) => {
   const { pid } = req.body;
   if (!(await problemAuth(req, pid)).manage) return res.status(403).end('403 Forbidden');
+  await ensureLanguageIds(db).catch(() => {});   // 语言位号取自 languages 表
   const row = await db.one('SELECT type, judgeProfile, lang FROM problem WHERE pid=?', [pid]);
   if (!row) return fail(res, '题目不存在');
 
@@ -688,9 +695,10 @@ exports.getJudgeProfile = handler(async (req, res) => {
     data: {
       profile, stored, typeId: row.type, assets: listAssetsOf(pid),
       // 设计器要画「本题支持哪些语言」，以及每种语言下选手主文件叫什么
-      langs: LANGUAGE_ROWS.map((r) => ({
+      // id 用数据库里的真实 id（掩码就是按它算的），别用 LANGUAGE_ROWS 的默认 id。
+      langs: languageRows().map((r) => ({
         id: r.id, name: r.name, des: r.des,
-        enabled: !!((1 << r.id) & (row.lang || 0)),
+        enabled: !!(languageBit(r.name) & (row.lang || 0)),
         supported: profileLanguageNames(profile).includes(r.name),
         sourceName: primarySourceName(profile, r.name),                 // 当前配置下的实际文件名
         defaultSourceName: primarySourceName({ submit: { files: [] } }, r.name), // 该语言的默认文件名
@@ -704,6 +712,7 @@ exports.getJudgeProfile = handler(async (req, res) => {
 exports.getJudgeHealth = handler(async (req, res) => {
   const { pid } = req.body;
   if (!(await problemAuth(req, pid)).manage) return res.status(403).end('403 Forbidden');
+  await ensureLanguageIds(db).catch(() => {});   // 语言位号取自 languages 表
   const row = await db.one('SELECT type, judgeProfile, lang FROM problem WHERE pid=?', [pid]);
   if (!row) return fail(res, '题目不存在');
   let profile = null;
@@ -729,7 +738,8 @@ exports.saveJudgeProfile = handler(async (req, res) => {
   const { pid } = req.body;
   const profile = req.body.profile;
   if (!(await problemAuth(req, pid)).manage) return res.status(403).end('403 Forbidden');
-  const { ok: valid, errors } = validateProfile(profile);
+  const { ok: valid, errors } = validateProfile(profile,
+    { existingAssets: listAssetsOf(pid).map((a) => a.name) });
   if (!valid) return fail(res, '配置校验失败: ' + errors.slice(0, 5).join('；'));
   const serialized = JSON.stringify(profile);
   if (serialized.length > MAX_PROFILE_BYTES) return fail(res, '配置过大');

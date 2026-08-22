@@ -479,6 +479,9 @@ exports.getProblemLang = getProblemLang;
 // up-front with `names` in the message.
 const getProblemLangInfo = async (pid) => {
   const { profileLanguageNames, profileLangMask } = require('../judge/compilePlan');
+  const { ensureLanguageIds } = require('../judge/languages');
+  // 掩码按 languages 表里的真实 id 算，先确保那份 id 已经读进来了。
+  await ensureLanguageIds(db).catch(() => {});
   const row = await db.one('SELECT lang, judgeProfile FROM problem WHERE pid=?', [pid]);
   if (!row) return { mask: 0, profileMask: 0, names: [] };
   let profile = null;
@@ -663,6 +666,8 @@ exports.getProblemInfo = handler(async (req, res) => {
   if (row.judgeProfile) {
     try {
       const { profileLangMask } = require('../judge/compilePlan');
+      const { ensureLanguageIds } = require('../judge/languages');
+      await ensureLanguageIds(db).catch(() => {});
       row.judgeLang = row.lang & profileLangMask(JSON.parse(row.judgeProfile));
     } catch (_) { /* 坏 profile 走原始 mask，评测时再报错 */ }
   }

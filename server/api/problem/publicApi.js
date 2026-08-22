@@ -1162,7 +1162,8 @@ exports.updateProblemJudgeInfo = handler(async (req, res) => {
 
   let profileToSave = null;
   if (judgeInfo.version && judgeInfo.submit && judgeInfo.run) {
-    const validation = judgeProfileApi.validateProfile(judgeInfo);
+    const validation = judgeProfileApi.validateProfile(judgeInfo,
+      { existingAssets: judgeProfileApi.listAssetsOf(pid).map((a) => a.name) });
     if (!validation.ok) return ok(res, { error: 'INVALID_JUDGE_INFO', judgeInfoError: validation.errors });
     profileToSave = judgeInfo;
   }

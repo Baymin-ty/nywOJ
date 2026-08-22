@@ -305,12 +305,29 @@ const removeProfileControlFiles = (root) => {
   }
 };
 
+// 解包目录里已经存在的资产文件名（assets/ + 顶层 checker.cpp）。package.js 的
+// 导入体检也用这一份。
+const listImportedAssetNames = (root) => {
+  const names = [];
+  const checker = path.join(root, 'checker.cpp');
+  if (fs.existsSync(checker) && fs.statSync(checker).isFile()) names.push('checker.cpp');
+  const dir = path.join(root, 'assets');
+  if (fs.existsSync(dir)) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isFile()) names.push(entry.name);
+    }
+  }
+  return names;
+};
+
 const parseJudgeProfileImport = (root) => {
   const imported = readImportedProfile(root);
   if (!imported) return null;
 
   const { presetToType, validateProfile } = require('./judgeProfile');
-  const { ok, errors } = validateProfile(imported.profile);
+  // 包里带的资产（assets/ + 顶层 checker.cpp）算「存在的资产」：编译步骤可以引用
+  // 它们，哪怕 profile.assets 里没登记。
+  const { ok, errors } = validateProfile(imported.profile, { existingAssets: listImportedAssetNames(root) });
   if (!ok) throw new Error('评测流程配置校验失败: ' + errors.slice(0, 5).join('；'));
 
   const serialized = JSON.stringify(imported.profile);
@@ -454,6 +471,7 @@ module.exports = {
   handleCaseUpload,
   answerUpload: answerUpload(),
   ANSWER_TMP_DIR,
+  listImportedAssetNames,
   loadOrBuildCaseConfig,
   normalizeSingleRootFolder,
   parseJudgeProfileImport,

@@ -11,12 +11,12 @@ const path = require('path');
 const db = require('../../db');
 const { handler, fail, ok } = require('../../db/util');
 const { getFile, setFile, delFile } = require('../../file');
-const { getLanguage, stdioFiles, compileStdioFiles, COMPILE_LIMITS, GCC_GUARD, DEFAULT_ENV } = require('./languages');
+const { getLanguage, stdioFiles, compileStdioFiles, COMPILE_LIMITS, GCC_GUARD, DEFAULT_ENV, ensureLanguageIds } = require('./languages');
 const {
   resolveCompileStep, primarySourceName, slotDisplayName, cacheSlot, profileLangMask,
 } = require('./compilePlan');
 const { problemAuth, getProblemLang } = require('../problem/core');
-const { profileForType, summarizeJudge, validateProfile } = require('../problem/judgeProfile');
+const { profileForType, summarizeJudge, validateProfile, listAssetsOf } = require('../problem/judgeProfile');
 const { getCompareResult } = require('./core');
 const { judgeRes } = require('../../db/format');
 const spjCache = require('./checkerCache');
@@ -490,7 +490,9 @@ const compareDefault = async (usrOutput, outputFile) => {
 };
 
 const runProfileOnce = async ({ pid, profile, pinfo, lang, files, input, answer, answerProvided }) => {
-  const valid = validateProfile(profile);
+  // 磁盘上的资产一并算数（评测时 worker 也是直接读磁盘），否则设计器里能保存、
+  // 正式评测能跑的配置会在 IDE 运行这一步被校验挡下来。
+  const valid = validateProfile(profile, { existingAssets: listAssetsOf(pid).map((a) => a.name) });
   if (!valid.ok) throw new IdeJudgeError('judgement', '题目评测配置校验失败: ' + valid.errors.slice(0, 5).join('；'));
 
   const submit = loadSubmitFromBody(profile, files, lang);
@@ -706,6 +708,7 @@ exports.profileRun = handler(async (req, res) => {
 
   const lang = await resolveLanguage(langId);
   if (!lang) return fail(res, '非法语言');
+  await ensureLanguageIds(db).catch(() => {});   // profileLangMask 的位号取自 languages 表
   if (!((1 << langId) & (await getProblemLang(pid)))) return fail(res, '非法语言');
   if (!((1 << langId) & profileLangMask(profile))) {
     return fail(res, `本题的评测流程未配置 ${lang.name} 的编译命令`);
