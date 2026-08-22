@@ -113,6 +113,10 @@ const languageBit = (name) => {
 // LANGUAGE_ROWS，但 id 换成本部署数据库里的真实 id。
 const languageRows = () => LANGUAGE_ROWS.map((row) => ({ ...row, id: languageId(row.name) ?? row.id }));
 
+// 新建题目默认允许的语言 = 评测流程支持的全部语言。写成掩码常量会跟着
+// languages.id 漂（老库里 C 是 4、新库是 3），所以每次按当前 id 现算。
+const defaultLangMask = () => LANGUAGE_ROWS.reduce((mask, row) => mask | languageBit(row.name), 0);
+
 const refreshLanguageIds = async (db) => {
   const rows = await db.query('SELECT id,name FROM languages');
   const next = new Map(DEFAULT_LANG_IDS);
@@ -164,6 +168,7 @@ module.exports = {
   languageId,
   languageBit,
   languageRows,
+  defaultLangMask,
   refreshLanguageIds,
   ensureLanguageIds,
   getLanguage,

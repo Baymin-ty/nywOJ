@@ -14,6 +14,7 @@ const { recordEvent } = require('../../static');
 const problemApi = require('./core');
 const judgeProfileApi = require('./judgeProfile');
 const { ensureContestRatingStorageSchema, latestRatingJoin, effectiveRatingExpr } = require('../contest/ratingStorage');
+const { ensureLanguageIds, defaultLangMask } = require('../judge/languages');
 
 const DEFAULT_LOCALE = 'zh-CN';
 const MAX_QUERY_TAKE = 100;
@@ -616,10 +617,13 @@ exports.createProblem = handler(async (req, res) => {
 
   const statement = normalizeCreateStatement(req.body || {});
   const nextType = problemTypeToLocal(req.body && req.body.type);
+  // 允许语言默认给全，掩码按本部署的 languages.id 现算（同 problem/core.js）。
+  await ensureLanguageIds(db).catch(() => {});
+  const langMask = defaultLangMask();
   if (!statement) {
     const result = await db.tx(async (tx) => {
       const inserted = await tx.query(
-        'INSERT INTO problem(title,description,publisher,time,tags,type,judgeProfile) VALUES (?,?,?,?,?,?,?)',
+        'INSERT INTO problem(title,description,publisher,time,tags,type,lang,judgeProfile) VALUES (?,?,?,?,?,?,?,?)',
         [
           '请输入题目标题',
           '请输入题目描述',
@@ -627,6 +631,7 @@ exports.createProblem = handler(async (req, res) => {
           new Date(),
           JSON.stringify(['请修改题目标签']),
           nextType.typeId,
+          langMask,
           JSON.stringify(nextType.profile),
         ]
       );
@@ -654,7 +659,7 @@ exports.createProblem = handler(async (req, res) => {
   const now = new Date();
   const result = await db.tx(async (tx) => {
     const inserted = await tx.query(
-      'INSERT INTO problem(title,description,publisher,time,tags,type,judgeProfile) VALUES (?,?,?,?,?,?,?)',
+      'INSERT INTO problem(title,description,publisher,time,tags,type,lang,judgeProfile) VALUES (?,?,?,?,?,?,?,?)',
       [
         String(defaultContent.title || '').slice(0, 120),
         sectionsToDescription(defaultContent.contentSections),
@@ -662,6 +667,7 @@ exports.createProblem = handler(async (req, res) => {
         now,
         JSON.stringify(tagRows.map((tag) => tagNameForLocale(tag.localizedNames, defaultLocale)).filter(Boolean)),
         nextType.typeId,
+        langMask,
         JSON.stringify(nextType.profile),
       ]
     );

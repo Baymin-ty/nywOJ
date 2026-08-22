@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const yaml = require('js-yaml');
+// 包里没写允许语言时按本部署支持的全部语言给（掩码位随 languages.id）。
+const { defaultLangMask } = require('../judge/languages');
 
 const loadYaml = yaml.load || yaml.safeLoad;
 const dumpYaml = yaml.dump || yaml.safeDump;
@@ -98,7 +100,7 @@ const normalizeFullProblemManifest = (payload) => {
       difficulty: integerInRange(input.difficulty, 0, 0, 5, '难度'),
       timeLimit: integerInRange(input.timeLimit, 1000, 1, 600000, '时间限制'),
       memoryLimit: integerInRange(input.memoryLimit, 128, 1, 65536, '空间限制'),
-      langMask: integerInRange(input.langMask, 6, 0, 0x7fffffff, '语言掩码'),
+      langMask: integerInRange(input.langMask, defaultLangMask(), 0, 0x7fffffff, '语言掩码'),
     },
   };
 };

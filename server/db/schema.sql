@@ -329,7 +329,7 @@ CREATE TABLE IF NOT EXISTS `problem` (
   `tags` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`tags`)),
   `level` int(11) NOT NULL DEFAULT 0,
   `stat` text DEFAULT NULL,
-  `lang` int(11) NOT NULL DEFAULT 6,
+  `lang` int(11) NOT NULL DEFAULT 14,
   `solVisible` tinyint(4) NOT NULL DEFAULT 0,
   `judgeProfile` longtext DEFAULT NULL,
   `displayId` int(11) DEFAULT NULL,

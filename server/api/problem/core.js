@@ -511,10 +511,14 @@ exports.createProblem = [
     // New problems always carry the default traditional profile. Lazy require
     // avoids the circular import.
     const { profileForType } = require('./judgeProfile');
+    // 允许语言默认给全（掩码按本部署的 languages.id 现算，别写死常量）；
+    // 评测流程编不了的语言会被 judgeLang 自动收窄，不会放出去乱提交。
+    const { ensureLanguageIds, defaultLangMask } = require('../judge/languages');
+    await ensureLanguageIds(db).catch(() => {});
     const r = await db.query(
-      'INSERT INTO problem(title,description,publisher,time,tags,type,judgeProfile) VALUES (?,?,?,?,?,0,?)',
+      'INSERT INTO problem(title,description,publisher,time,tags,type,lang,judgeProfile) VALUES (?,?,?,?,?,0,?,?)',
       ['请输入题目标题', '请输入题目描述', req.session.uid, new Date(), JSON.stringify(['请修改题目标签']),
-        JSON.stringify(profileForType(0))]
+        defaultLangMask(), JSON.stringify(profileForType(0))]
     );
     if (!r.affectedRows) return fail(res, 'error');
     await db.query('INSERT INTO problemSample(pid,samples,updateTime) VALUES (?,?,?)', [
