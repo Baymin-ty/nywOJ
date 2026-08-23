@@ -5,10 +5,10 @@
 //
 // Each entry describes:
 //   sourceFile  : filename inside the sandbox to write the user's code into.
-//   binary      : sandbox cache key for the artifact reused across cases. For
-//                 compiled languages this is the executable; for interpreted
-//                 ones it's the source itself (the "compile" stage is just a
-//                 syntax check via pylint).
+//   binary      : sandbox cache key for the artifact reused across cases. It is
+//                 the ONLY file carried into the run sandbox — an executable for
+//                 compiled languages, main.pyc for Python. 选手的源文件不进运行
+//                 沙箱：程序能读到自己的源码的话，Quine 一类的题直接就作弊了。
 //   compileArgs : argv handed to the sandbox as the compile step.
 //   runArgs     : argv handed to the sandbox for each test case (the binary
 //                 appears in inputFiles under its `binary` name).
@@ -68,9 +68,14 @@ const LANGUAGES = {
   },
   'Python3': {
     sourceFile: 'main.py',
-    binary: 'main.py',
-    compileArgs: ['python3', '-m', 'py_compile', 'main.py'],
-    runArgs: ['python3', 'main.py'],
+    // 产物是字节码而不是源码：运行阶段沙箱里只有 main.pyc，选手读不到自己的
+    // 源文件（`open(__file__)` 拿到的是 pyc 二进制）。
+    //   -b  把 main.pyc 直接写在旁边（默认会写进 __pycache__/main.cpython-XX.pyc）
+    //   -q  平时不打印 "Compiling ..."，语法错误照常输出（走 stdout，CE 信息里含 stdout）
+    // 直接 `python3 main.pyc` 执行字节码时解释器不会去校验源文件，源码缺席也能跑。
+    binary: 'main.pyc',
+    compileArgs: ['python3', '-m', 'compileall', '-b', '-q', 'main.py'],
+    runArgs: ['python3', 'main.pyc'],
   },
 };
 

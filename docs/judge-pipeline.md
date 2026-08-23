@@ -73,6 +73,7 @@
 }
 ```
 
+- **`command: "auto"`** = 按内置语言表（`server/api/judge/languages.js`）编译选手主代码。产物只有一件，也只有它进运行沙箱：C/C++ 是可执行文件 `main`，**Python 是字节码 `main.pyc`**（`python3 -m compileall -b -q main.py`，运行 `python3 main.pyc`）。选手的源文件不会出现在运行阶段的沙箱里——否则程序能读自己的源码，Quine 一类的题直接作弊。
 - **`submit.main`**（写在 `inputs` 里）= 选手主代码。真实文件名随语言而定，出题人不需要知道它叫什么。
 - **`{source}`** = 同一个文件名，可写在 argv 里；**`{output}`** = 该步骤的产物名（即 `id`）。
 - 主代码槽的 `name` 也可以按语言配置：`{"C++": "solution.h", "Python3": "solution.py"}`。留空 = 用该语言的默认名（`main.cpp` / `main.py` / `main.c`）。附加文件槽的名字是 `submissionFile` 的主键，必须是固定字符串。
