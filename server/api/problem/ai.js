@@ -728,6 +728,33 @@ const repairLlmJson = (text) => {
   return out;
 };
 
+// 输出被模型的长度上限掐断时给的话术。推理模型尤其容易踩：思考本身就吃输出
+// 预算（实测 deepseek-flash 一次出题能烧掉十万字符的 reasoning），正文还没写完
+// 额度就没了，剩下半截 JSON。
+const TRUNCATED_OUTPUT_MESSAGE =
+  '模型输出超长被截断，JSON 不完整。可以试试：① 一次只勾选一两个部分生成（比如先只出「测试数据」），' +
+  '别一次全选；② 换一个非推理模型 —— 推理模型会把大量输出预算花在思考上；③ 让题目的测试点少一些。';
+
+// 括号/引号不平衡 = 大概率是被截断，而不是模型写错了语法。分开说，否则用户看到
+// 的是 "Expected ',' or ']'" 这种和真正原因毫无关系的报错。
+const looksTruncated = (text) => {
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (const ch of text) {
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === '{' || ch === '[') depth += 1;
+    else if (ch === '}' || ch === ']') depth -= 1;
+  }
+  return inStr || depth > 0;
+};
+
 const extractJson = (content) => {
   const text = String(content || '').trim();
   if (!text) throw new Error('模型返回为空');
@@ -754,8 +781,17 @@ const extractJson = (content) => {
     } catch (_) {
       // Last resort: repair common LLM escape mistakes and retry.
     }
-    return JSON.parse(repairLlmJson(sliced));
+    try {
+      return JSON.parse(repairLlmJson(sliced));
+    } catch (err) {
+      // 截断的输出被上面 indexOf('{')..lastIndexOf('}') 一切，尾巴上会多出个
+      // 不配对的 '}'，JSON.parse 报的是 "Expected ',' or ']' after array
+      // element" —— 和真正的原因（没写完）差着十万八千里。这里改口。
+      if (looksTruncated(candidate)) throw new Error(TRUNCATED_OUTPUT_MESSAGE);
+      throw err;
+    }
   }
+  if (looksTruncated(candidate)) throw new Error(TRUNCATED_OUTPUT_MESSAGE);
   throw new Error('模型没有返回合法 JSON');
 };
 
@@ -923,8 +959,9 @@ const chatCompletion = async (llm, payload) => {
     const detail = res.data && (res.data.error && (res.data.error.message || res.data.error) || res.data.message);
     throw new Error(detail || `LLM 请求失败 (${res.status})`);
   }
-  const content = res.data && res.data.choices && res.data.choices[0] && res.data.choices[0].message && res.data.choices[0].message.content;
-  return content;
+  const choice = res.data && res.data.choices && res.data.choices[0];
+  if (choice && choice.finish_reason === 'length') throw new Error(TRUNCATED_OUTPUT_MESSAGE);
+  return choice && choice.message && choice.message.content;
 };
 
 const postChatStream = async (llm, body, signal) => {
@@ -974,9 +1011,11 @@ const chatCompletionStream = async (llm, payload, hooks) => {
 
   let content = '';
   let buffer = '';
+  let finishReason = '';
   const handleJson = (parsed) => {
     const choices = Array.isArray(parsed && parsed.choices) ? parsed.choices : [];
     for (const choice of choices) {
+      if (choice && choice.finish_reason) finishReason = String(choice.finish_reason);
       const delta = choice && (choice.delta || choice.message || {});
       const reasoning = delta.reasoning_content || delta.reasoningContent || delta.reasoning_text ||
         delta.reasoning || delta.thinking || '';
@@ -1051,6 +1090,8 @@ const chatCompletionStream = async (llm, payload, hooks) => {
     res.data.on('error', reject);
   });
 
+  // 上游明说是撞长度上限截断的，就别让它流到 JSON.parse 那边去伪装成语法错误。
+  if (finishReason === 'length') throw new Error(TRUNCATED_OUTPUT_MESSAGE);
   return content;
 };
 
