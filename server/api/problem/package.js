@@ -249,7 +249,9 @@ const previewDto = (inspection) => ({
 
 const previewProblemImport = handler(async (req, res) => {
   cleanupExpiredImports();
-  if (!req.can('problem.create')) {
+  // 预览只解包看一眼，不落库，所以两种导入权限任一即可；真正决定导进哪个题库
+  // 是后面 importProblem 里的 resolveImportScope。
+  if (!req.can('problem.create') && !req.can('problem.personal')) {
     removeIfExists(req.file && req.file.path);
     return res.status(403).end('403 Forbidden');
   }
