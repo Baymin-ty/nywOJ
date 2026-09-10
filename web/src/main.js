@@ -1,8 +1,10 @@
 import { createApp } from 'vue'
 import ElementPlus from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import 'element-plus/dist/index.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
+import './styles/theme.css'
 import router from './router/router'
 import store from './sto/store'
 import { registerMarkdownComponents } from './plugins/markdown'
@@ -47,4 +49,4 @@ import canPlugin from '@/utils/can'
 app.use(canPlugin)
 registerMarkdownComponents(app)
 
-app.use(ElementPlus).use(ElMessage).use(router).use(store).mount('#app');
+app.use(ElementPlus, { locale: zhCn }).use(ElMessage).use(router).use(store).mount('#app');

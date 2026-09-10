@@ -1,5 +1,5 @@
 <template>
-  <el-row class="stat-page">
+  <el-row class="stat-page ui-card-grid">
     <el-col :xs="24" :sm="24" :md="12">
       <el-card class="box-card" shadow="hover">
         <template #header>

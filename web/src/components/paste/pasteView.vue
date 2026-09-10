@@ -1,5 +1,5 @@
 <template>
-  <el-row class="paste-page">
+  <el-row class="paste-page ui-card-grid">
     <el-col :span="24">
       <el-card class="box-card" shadow="hover">
         <template #header>

@@ -1,21 +1,22 @@
 <template>
-  <div class="system-page">
-    <aside class="system-sidebar">
+  <div class="system-page ui-admin-layout">
+    <aside class="system-sidebar ui-card">
       <div class="sidebar-header">
         <div class="sidebar-label">ADMIN</div>
         <div class="sidebar-title">系统管理</div>
       </div>
 
-      <div
+      <button type="button"
         v-for="s in availableSections"
         :key="s.id"
         class="sidebar-item"
         :class="{ active: activeName === s.id }"
+        :aria-current="activeName === s.id ? 'page' : undefined"
         @click="goTab(s.id)"
       >
         <el-icon :size="16"><component :is="s.icon" /></el-icon>
         <span class="sidebar-item-label">{{ s.label }}</span>
-      </div>
+      </button>
     </aside>
 
     <main class="system-main">

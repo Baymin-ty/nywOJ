@@ -1,7 +1,7 @@
 <template>
-  <div class="discussion-page">
-    <div class="discussion-panel">
-      <div class="sub-header">
+  <div class="discussion-page ui-list-page">
+    <div class="discussion-panel ui-card ui-page-card">
+      <div class="sub-header ui-page-header">
         <div class="sub-title-wrap">
           <span class="sub-title">{{ pageTitle }}</span>
           <span class="sub-count">{{ total }} 条</span>
@@ -22,7 +22,7 @@
         </el-button-group>
       </div>
 
-      <div class="filter-bar">
+      <div class="filter-bar ui-filter-bar">
         <el-input
           v-model="keyword"
           class="keyword-input"

@@ -1,7 +1,7 @@
 <template>
-  <div class="submission-page">
-    <div class="sub-panel">
-      <div class="sub-header">
+  <div class="submission-page ui-list-page">
+    <div class="sub-panel ui-card ui-page-card">
+      <div class="sub-header ui-page-header">
         <div class="sub-title-wrap">
           <span class="sub-title">评测记录</span>
           <span class="sub-count">{{ total }} 条</span>
@@ -40,7 +40,7 @@
         </div>
       </div>
 
-      <div class="filter-bar">
+      <div class="filter-bar ui-filter-bar">
         <el-input v-model="filter.pid" clearable class="f-pid" placeholder="题目编号"
           @keyup.enter="all" @clear="all" />
         <el-input v-model="filter.name" clearable class="f-name" placeholder="用户名"

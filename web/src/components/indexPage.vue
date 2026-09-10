@@ -1,6 +1,6 @@
 <template>
   <div class="home-page">
-    <el-row class="home-layout">
+    <el-row class="home-layout ui-card-grid">
       <el-col :xs="24" :sm="24" :md="16">
         <template v-for="block in mainBlocks" :key="block.id">
           <el-card v-if="block.type === 'announcements'" class="box-card" shadow="hover">
@@ -10,7 +10,7 @@
                 <el-popconfirm v-if="$can('announcement.manage')" confirm-button-text="确认" cancel-button-text="取消" title="确认添加公告?"
                   @confirm="addAnnouncement">
                   <template #reference>
-                    <el-button type="danger">
+                    <el-button type="primary">
                       <el-icon class="el-icon--left"><Plus /></el-icon>
                       添加公告
                     </el-button>
@@ -45,7 +45,7 @@
             <template #header>
               <div class="card-header">
                 {{ block.title }}
-                <el-button type="primary" @click="updateHitokoto" color="#626aef" plain>
+                <el-button @click="updateHitokoto" plain>
                   <el-icon class="el-icon--left"><Refresh /></el-icon>
                   再来一个
                 </el-button>
@@ -257,7 +257,7 @@
             <template #header>
               <div class="card-header">
                 {{ block.title }}
-                <el-button type="primary" @click="updateHitokoto" color="#626aef" plain>
+                <el-button @click="updateHitokoto" plain>
                   <el-icon class="el-icon--left"><Refresh /></el-icon>
                   再来一个
                 </el-button>
@@ -690,9 +690,8 @@ export default {
 .home-page {
   width: 100%;
   margin: 0 auto;
-  max-width: 1500px;
+  max-width: var(--oj-page-width);
   box-sizing: border-box;
-  overflow-x: clip;
 }
 
 .home-layout {
@@ -719,14 +718,16 @@ export default {
 }
 
 .hitokoto-text {
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.8;
+  text-align: left;
 }
 
 .hitokoto-from {
-  float: right;
-  margin: 10px;
+  margin: 12px 0 0;
+  text-align: right;
   font-size: 12px;
-  color: grey;
+  color: var(--oj-muted);
 }
 
 .markdown-card {

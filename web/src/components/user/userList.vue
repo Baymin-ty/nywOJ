@@ -1,6 +1,6 @@
 <template>
-  <div class="leaderboard-page">
-    <div class="lb-header">
+  <div class="leaderboard-page ui-list-page ui-card ui-page-card">
+    <div class="lb-header ui-page-header">
       <div class="lb-heading">
         <el-icon class="lb-trophy"><Trophy /></el-icon>
         <span class="lb-title">用户榜</span>

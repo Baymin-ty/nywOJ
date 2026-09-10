@@ -1,5 +1,5 @@
 <template>
-  <el-row class="announcement-page">
+  <el-row class="announcement-page ui-card-grid">
     <el-col :span="24">
       <el-card class="box-card" shadow="hover">
         <template #header>

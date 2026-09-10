@@ -99,7 +99,7 @@
     "baseUrl": "https://api.openai.com/v1",
     "model": "gpt-4o-mini",
     "timeout": 120000,
-    "maxTokens": 20000
+    "maxTokens": 0
   },
   "SECURITY": {
     "enabled": true,

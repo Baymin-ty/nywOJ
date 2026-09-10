@@ -1,6 +1,6 @@
 <template>
   <main class="ai-page">
-    <section class="ai-header">
+    <section class="ai-header ui-card ui-page-card">
       <div>
         <div class="eyebrow">Problem #{{ problemNumber }}</div>
         <h1>LLM 出题助手</h1>
@@ -18,7 +18,7 @@
       </div>
     </section>
 
-    <section class="config-band">
+    <section class="config-band ui-card">
       <el-form label-position="top" class="config-form">
         <el-form-item label="Base URL">
           <el-input v-model="llm.baseUrl" placeholder="https://api.openai.com/v1" />
@@ -55,7 +55,7 @@
       </el-form>
     </section>
 
-    <section class="guide-band">
+    <section class="guide-band ui-card">
       <div class="guide-head">
         <div>
           <h2>使用指南</h2>
@@ -94,7 +94,7 @@
       </div>
     </section>
 
-    <section class="prompt-band">
+    <section class="prompt-band ui-card">
       <div class="section-line">
         <div>
           <h2>和 AI 一起出题</h2>
@@ -158,7 +158,7 @@
       </div>
     </section>
 
-    <section v-if="loading || stream.jobId || stream.status || stream.error" class="stream-band">
+    <section v-if="loading || stream.jobId || stream.status || stream.error" class="stream-band ui-card">
       <div class="stream-head">
         <div>
           <h2>AI 配置过程</h2>
@@ -231,7 +231,7 @@
       </el-collapse>
     </section>
 
-    <section class="draft-band">
+    <section class="draft-band ui-card">
       <el-empty v-if="!hasDraft" description="暂无草稿" :image-size="90" />
       <el-tabs v-else v-model="activeTab">
         <el-tab-pane label="题面" name="statement">

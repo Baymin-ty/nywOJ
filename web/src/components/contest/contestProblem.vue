@@ -1,5 +1,5 @@
 <template>
-  <el-row class="contest-problem-page">
+  <el-row class="contest-problem-page ui-card-grid">
     <el-col class="problem-main-col" :xs="24" :sm="24" :md="17">
       <el-card class="box-card" shadow="hover">
         <template #header>

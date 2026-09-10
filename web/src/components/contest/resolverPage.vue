@@ -31,7 +31,7 @@
 
     <div v-if="error" class="rsv-error">{{ error }}</div>
 
-    <div v-else class="rsv-board">
+    <div v-else class="rsv-board ui-card ui-page-card">
       <div class="rsv-row rsv-head-row">
         <div class="rsv-rank">#</div>
         <div class="rsv-name">{{ '选手' }}</div>
@@ -258,8 +258,8 @@ export default {
   position: fixed;
   inset: 0;
   z-index: 3000;
-  background: #0d1117;
-  color: #e6edf3;
+  background: #ffffff;
+  color: var(--oj-text);
   overflow-y: auto;
   padding: 20px 4vw 60px;
   outline: none;
@@ -283,7 +283,7 @@ export default {
 .rsv-controls {
   display: flex;
   gap: 10px;
-  color: #8b949e;
+  color: var(--oj-muted);
   font-size: 13px;
   align-items: center;
 }
@@ -297,7 +297,7 @@ export default {
   margin-top: 15vh;
   text-align: center;
   font-size: 20px;
-  color: #f85149;
+  color: #c83c3c;
 }
 
 .rsv-row {
@@ -307,7 +307,7 @@ export default {
   padding: 6px 10px;
   border-radius: 8px;
   margin-bottom: 4px;
-  background: #161b22;
+  background: #f8faff;
   transition: background 0.3s, box-shadow 0.3s;
 }
 
@@ -326,13 +326,13 @@ export default {
 
 .rsv-head-row {
   background: transparent;
-  color: #8b949e;
+  color: var(--oj-muted);
   font-size: 13px;
 }
 
 .rsv-row.focus {
-  background: #1f2a3a;
-  box-shadow: 0 0 0 2px #388bfd inset;
+  background: #eef3ff;
+  box-shadow: 0 0 0 2px var(--el-color-primary) inset;
 }
 
 .rsv-row.locked {
@@ -340,7 +340,7 @@ export default {
 }
 
 .rsv-row.champion {
-  background: linear-gradient(90deg, #3d2f00, #161b22);
+  background: linear-gradient(90deg, #fff3cc, #f8faff);
   box-shadow: 0 0 0 2px #d29922 inset;
 }
 
@@ -375,7 +375,7 @@ export default {
 .rsv-penalty {
   width: 70px;
   text-align: center;
-  color: #8b949e;
+  color: var(--oj-muted);
 }
 
 .rsv-cell {
@@ -397,13 +397,13 @@ export default {
 }
 
 .rsv-cell.pending {
-  background: #4b3800;
-  color: #e3b341;
+  background: #fff5d6;
+  color: #956900;
 }
 
 .rsv-cell.ac {
-  background: #12351f;
-  color: #3fb950;
+  background: #eaf8ef;
+  color: #218847;
 }
 
 .rsv-cell.revealed-ac {
@@ -413,12 +413,12 @@ export default {
 }
 
 .rsv-cell.fail {
-  background: #3d1418;
-  color: #f85149;
+  background: #fff0f0;
+  color: #c83c3c;
 }
 
 .rsv-cell.first-blood {
-  box-shadow: 0 0 0 2px #388bfd inset;
+  box-shadow: 0 0 0 2px var(--el-color-primary) inset;
 }
 
 @keyframes rsv-flash {
@@ -437,7 +437,7 @@ export default {
   padding: 16px;
   border-radius: 12px;
   background: linear-gradient(90deg, #6e5400, #d29922, #6e5400);
-  color: #0d1117;
+  color: #493500;
   box-shadow: 0 8px 30px rgba(210, 153, 34, 0.35);
 }
 

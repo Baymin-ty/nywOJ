@@ -1,8 +1,9 @@
 <template>
   <div class="site-header">
-  <el-menu class="desktop-nav" mode="horizontal" :default-active="this.$store.state.activeTitle" :router="true">
-    <el-menu-item index="/rabbit" style="height: auto">
-      <img style="margin-top: 3px;" src="../assets/icon.png" class="icon" alt="nywOJ">
+  <el-menu class="desktop-nav" mode="horizontal" :ellipsis="false" :default-active="this.$store.state.activeTitle" :router="true" aria-label="主导航">
+    <el-menu-item index="/rabbit" class="desktop-brand">
+      <img src="../assets/icon.png" class="icon" alt="">
+      <span class="brand-name">nywOJ</span>
     </el-menu-item>
     <el-menu-item index="/">
       <el-icon>
@@ -52,19 +53,19 @@
       </el-icon>
       讨论
     </el-menu-item>
-    <el-menu-item v-if="!this.$store.state.uid" index="/user/login">
+    <el-menu-item v-if="!this.$store.state.uid" index="/user/login" class="nav-account-start">
       <el-icon>
         <User />
       </el-icon>
       登录
     </el-menu-item>
-    <el-menu-item v-if="!this.$store.state.uid" index="/user/reg">
+    <el-menu-item v-if="!this.$store.state.uid" index="/user/reg" class="nav-register">
       <el-icon>
         <CircleCheck />
       </el-icon>
       注册
     </el-menu-item>
-    <el-sub-menu index="__noti" v-if="this.$store.state.uid" class="noti-menu">
+    <el-sub-menu index="__noti" v-if="this.$store.state.uid" class="noti-menu nav-account-start">
       <template #title>
         <el-badge :value="unreadCount" :max="99" :hidden="unreadCount === 0" class="noti-badge">
           <el-icon><Bell /></el-icon>
@@ -92,7 +93,7 @@
     <el-sub-menu index="/user" v-if="this.$store.state.uid">
       <template #title>
         <el-avatar :size="35" :src="this.$store.state.avatar" />
-        <span style="padding-left: 8px;"> {{ this.$store.state.name }} </span>
+        <span class="desktop-user-name" :title="this.$store.state.name">{{ this.$store.state.name }}</span>
       </template>
       <el-menu-item :index="/user/ + this.$store.state.uid">
         <el-icon>
@@ -106,6 +107,12 @@
         </el-icon>
         编辑资料
       </el-menu-item>
+      <el-menu-item v-if="$canAny('group.manage','judge.monitor.view','judge.client.manage','problem.tag.manage','system.rating.manage','system.migration.manage','system.homepage.manage')" index="/system">
+        <el-icon>
+          <Setting />
+        </el-icon>
+        系统管理
+      </el-menu-item>
       <el-menu-item index="/p/personal">
         <el-icon>
           <Files />
@@ -117,12 +124,6 @@
           <Promotion />
         </el-icon>
         题目入库审核
-      </el-menu-item>
-      <el-menu-item v-if="$canAny('group.manage','judge.monitor.view','judge.client.manage','problem.tag.manage','system.rating.manage','system.migration.manage','system.homepage.manage')" index="/system">
-        <el-icon>
-          <Setting />
-        </el-icon>
-        系统管理
       </el-menu-item>
       <el-menu-item v-if="$canAny('user.manage','user.role.admin')" index="/admin/permissions">
         <el-icon>
@@ -190,17 +191,17 @@
             <el-dropdown-item command="/user/edit">
               <el-icon><Edit /></el-icon>编辑资料
             </el-dropdown-item>
-            <el-dropdown-item command="/p/personal">
-              <el-icon><Files /></el-icon>个人题库
-            </el-dropdown-item>
-            <el-dropdown-item v-if="$can('problem.promotion.review')" command="/problem/promotions">
-              <el-icon><Promotion /></el-icon>题目入库审核
-            </el-dropdown-item>
             <el-dropdown-item
               v-if="$canAny('group.manage','judge.monitor.view','judge.client.manage','problem.tag.manage','system.rating.manage','system.migration.manage','system.homepage.manage')"
               command="/system"
             >
               <el-icon><Setting /></el-icon>系统管理
+            </el-dropdown-item>
+            <el-dropdown-item command="/p/personal">
+              <el-icon><Files /></el-icon>个人题库
+            </el-dropdown-item>
+            <el-dropdown-item v-if="$can('problem.promotion.review')" command="/problem/promotions">
+              <el-icon><Promotion /></el-icon>题目入库审核
             </el-dropdown-item>
             <el-dropdown-item v-if="$canAny('user.manage','user.role.admin')" command="/admin/permissions">
               <el-icon><Lock /></el-icon>权限管理
@@ -481,6 +482,7 @@ export default {
 .site-header {
   width: 100%;
   background: var(--el-bg-color);
+  border-bottom: 1px solid var(--oj-border);
 }
 
 .sr-only {
@@ -496,7 +498,77 @@ export default {
 }
 
 .desktop-nav {
-  justify-content: center;
+  --el-menu-horizontal-height: 60px;
+  max-width: 1504px;
+  margin: 0 auto;
+  padding: 0 32px;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 0 !important;
+}
+
+.desktop-nav.el-menu--horizontal > .el-menu-item,
+.desktop-nav.el-menu--horizontal > .el-sub-menu .el-sub-menu__title {
+  height: 38px;
+  padding: 0 13px;
+  border-bottom: 0 !important;
+  border-radius: 8px;
+  color: var(--el-text-color-regular);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.desktop-nav.el-menu--horizontal > .el-menu-item.is-active,
+.desktop-nav.el-menu--horizontal > .el-sub-menu.is-active .el-sub-menu__title {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+.desktop-nav.el-menu--horizontal > .desktop-brand {
+  padding-left: 0;
+  margin-right: 24px;
+  background: transparent;
+  color: var(--oj-text);
+}
+
+.brand-name {
+  margin-left: 10px;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -.6px;
+}
+
+.desktop-nav .nav-account-start { margin-left: auto; }
+
+.desktop-nav.el-menu--horizontal > .el-sub-menu .el-sub-menu__title { padding-right: 32px; }
+.desktop-nav .el-sub-menu__icon-arrow { right: 10px; }
+
+.desktop-user-name {
+  max-width: 150px;
+  padding-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-nav.el-menu--horizontal > .nav-register {
+  background: var(--el-color-primary);
+  color: white;
+}
+
+.desktop-nav.el-menu--horizontal > .nav-register:hover,
+.desktop-nav.el-menu--horizontal > .nav-register.is-active {
+  background: var(--el-color-primary-dark-2);
+  color: white;
+}
+
+@media (min-width: 901px) and (max-width: 1200px) {
+  .desktop-user-name { max-width: 110px; }
+  .desktop-nav { padding: 0 16px; gap: 2px; }
+  .desktop-nav.el-menu--horizontal > .desktop-brand { margin-right: 10px; }
+  .desktop-nav.el-menu--horizontal > .el-menu-item,
+  .desktop-nav.el-menu--horizontal > .el-sub-menu .el-sub-menu__title { padding: 0 10px; }
+  .desktop-nav > .el-menu-item:not(.desktop-brand) > .el-icon { display: none; }
 }
 
 .mobile-nav {
@@ -504,9 +576,9 @@ export default {
 }
 
 .icon {
-  border-radius: 5px;
-  width: 40px;
-  height: 40px;
+  border-radius: 9px;
+  width: 34px;
+  height: 34px;
 }
 
 .pd .el-dialog__body {
@@ -520,7 +592,7 @@ export default {
 .el-menu--collapse .el-menu .el-submenu,
 .el-menu--popup {
   min-width: 100px !important;
-  font-size: 10px;
+  font-size: 14px;
 }
 
 .noti-badge .el-badge__content {
@@ -581,7 +653,7 @@ export default {
 }
 
 .noti-time {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--el-text-color-placeholder);
   margin-top: 2px;
 }

@@ -1,7 +1,7 @@
 <template>
   <div class="profile-page">
     <!-- ── Hero ───────────────────────────────────────────── -->
-    <div class="profile-hero">
+    <div class="profile-hero ui-card">
       <div class="hero-banner"></div>
       <div class="hero-inner">
         <el-avatar class="hero-avatar" shape="circle" :size="120" :src="avatarAddress" />
@@ -96,7 +96,7 @@
             </div>
           </div>
         </el-card>
-        <div class="stat-panel">
+        <div class="stat-panel ui-card">
           <div id="clickCnt" class="chart-box click-box"></div>
         </div>
       </el-tab-pane>
@@ -117,10 +117,10 @@
             <div class="mini-label">提交通过率</div>
           </div>
         </div>
-        <div class="stat-panel heat-panel">
+        <div class="stat-panel heat-panel ui-card">
           <div id="submissionHeat" class="chart-box heat-box"></div>
         </div>
-        <div class="stat-panel">
+        <div class="stat-panel ui-card">
           <div id="resultStat" class="chart-box tall-box"></div>
         </div>
       </el-tab-pane>
@@ -142,10 +142,10 @@
           </div>
         </div>
         <div class="panel-grid">
-          <div class="stat-panel">
+          <div class="stat-panel ui-card">
             <div id="levelStat" class="chart-box tall-box"></div>
           </div>
-          <div class="stat-panel">
+          <div class="stat-panel ui-card">
             <div id="tagStat" class="chart-box tall-box"></div>
           </div>
         </div>

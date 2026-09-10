@@ -1,6 +1,6 @@
 <template>
   <div class="discussion-view">
-    <section v-if="discussionError" class="discussion-error" role="alert">
+    <section v-if="discussionError" class="discussion-error ui-card" role="alert">
       <el-result icon="error" title="无法加载讨论" :sub-title="discussionError">
         <template #extra>
           <el-button @click="$router.push('/discussion')">返回讨论列表</el-button>
@@ -10,7 +10,7 @@
     </section>
 
     <template v-else>
-    <article class="discussion-article" v-loading="loading">
+    <article class="discussion-article ui-card" v-loading="loading">
       <header class="article-head">
         <div class="article-kicker">
           <span>#{{ discussion.did || did }}</span>
@@ -78,7 +78,7 @@
       </div>
     </article>
 
-    <section class="reply-panel">
+    <section class="reply-panel ui-card">
       <div class="reply-head">
         <div class="reply-title-wrap">
           <span class="reply-title">回复</span>

@@ -15,6 +15,7 @@ const {
   loadProblemSamples,
   problemAuth,
 } = require('./core');
+const { PROBLEM_SCOPE } = require('./scope');
 const {
   DATA_CONFIG_FILE,
   FULL_ARCHIVE_FORMAT,
@@ -309,7 +310,18 @@ const restorePayloadControls = (root, inspection) => {
   fs.writeFileSync(path.join(root, PROFILE_CONFIG_FILE), buildProfileConfigJson(inspection.profileImport.profile));
 };
 
-const performProblemImport = async (req, res, session) => {
+// 导进哪个题库：显式要个人题库、或者根本没有 problem.create 的普通用户，都落到
+// 个人题库；只有握着 problem.create 的人才能直接导进主题库。返回 null = 两样都没有。
+const resolveImportScope = (req) => {
+  const body = req.body || {};
+  const wantsPersonal = body.personal === true || body.personal === 'true' || body.scope === 'personal';
+  if (wantsPersonal || !req.can('problem.create')) {
+    return req.can('problem.personal') ? PROBLEM_SCOPE.PERSONAL : null;
+  }
+  return PROBLEM_SCOPE.MAIN;
+};
+
+const performProblemImport = async (req, res, session, scope = PROBLEM_SCOPE.MAIN) => {
   const inspection = await inspectImportPayload(session.payloadDir);
   if (!inspection.health.ok) {
     return fail(res, `评测流程体检未通过：${inspection.health.errors.slice(0, 5).join('；')}`);
@@ -323,8 +335,8 @@ const performProblemImport = async (req, res, session) => {
   try {
     await db.tx(async (tx) => {
       const inserted = await tx.query(
-        `INSERT INTO problem(title,description,publisher,isPublic,time,timeLimit,memoryLimit,type,tags,level,lang,judgeProfile)
-         VALUES (?,?,?,0,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO problem(title,description,publisher,isPublic,time,timeLimit,memoryLimit,type,tags,level,lang,judgeProfile,scope)
+         VALUES (?,?,?,0,?,?,?,?,?,?,?,?,?)`,
         [
           statement.title,
           statement.description,
@@ -337,6 +349,7 @@ const performProblemImport = async (req, res, session) => {
           statement.difficulty,
           statement.langMask,
           inspection.profileImport.serialized,
+          scope,
         ]
       );
       if (!inserted.affectedRows) throw new Error('创建题目失败');
@@ -385,7 +398,8 @@ const performProblemImport = async (req, res, session) => {
 
 const importProblem = handler(async (req, res) => {
   cleanupExpiredImports();
-  if (!req.can('problem.create')) return res.status(403).end('403 Forbidden');
+  const scope = resolveImportScope(req);
+  if (scope === null) return res.status(403).end('403 Forbidden');
   const session = await readImportSession(req);
   if (!session || !fs.existsSync(session.payloadDir)) return fail(res, '导入预览已失效，请重新选择题目包');
 
@@ -399,7 +413,7 @@ const importProblem = handler(async (req, res) => {
   }
 
   try {
-    return await performProblemImport(req, res, session);
+    return await performProblemImport(req, res, session, scope);
   } finally {
     try { fs.closeSync(lockFd); } catch (_) { /* session cleanup may race with close */ }
     removeIfExists(lockPath);

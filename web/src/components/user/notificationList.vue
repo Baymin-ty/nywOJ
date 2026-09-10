@@ -1,6 +1,6 @@
 <template>
-  <div class="noti-list-page">
-    <div class="noti-list-head">
+  <div class="noti-list-page ui-card ui-page-card">
+    <div class="noti-list-head ui-page-header">
       <h2>通知</h2>
       <el-button v-if="unread > 0" size="small" @click="markAllRead">全部标记已读</el-button>
     </div>

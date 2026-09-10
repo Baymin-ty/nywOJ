@@ -8,14 +8,13 @@
       <router-view :key="routerViewKey" />
     </el-main>
     <el-footer id="footer">
-      <div style="font-weight: 600; color:#74767a">
-        nywOJ powered by
-        <a href="https://github.com/Baymin-ty/nywOJ" target="_blank" class="rainbow">nywOJ</a>
-        Developed by
-        <span style="color: black;">ty</span>
+      <div>
+        <a href="https://github.com/Baymin-ty/nywOJ" target="_blank" rel="noopener noreferrer" class="footer-brand">nywOJ</a>
+        <span class="footer-separator">·</span>
+        Developed by ty
       </div>
       <div>
-        <a href="https://beian.miit.gov.cn/" target="_blank" class="rainbow">苏ICP备2025197653号-1</a>
+        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">苏ICP备2025197653号-1</a>
       </div>
     </el-footer>
   </el-container>
@@ -50,7 +49,6 @@ export default {
 </script>
 
 <style>
-li,
 #app {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -112,8 +110,8 @@ li,
 body {
   margin: 0;
   padding-right: 0 !important;
-  background: #f6f7f9;
-  overflow-y: overlay;
+  background: #fff;
+  overflow-y: auto;
 }
 
 html,
@@ -238,7 +236,7 @@ blockquote {
 
   .el-main {
     padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)) !important;
-    background: #f6f7f9;
+    background: #fff;
   }
 
   .el-main > * {

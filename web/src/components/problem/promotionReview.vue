@@ -1,6 +1,6 @@
 <template>
-  <div class="promotion-page">
-    <div class="sub-header">
+  <div class="promotion-page ui-list-page ui-card ui-page-card">
+    <div class="sub-header ui-page-header">
       <span class="sub-title">{{ canReview ? '个人题目入库审核' : '我的入库申请' }}</span>
       <el-pagination @current-change="handleCurrentChange" :current-page="currentPage" :page-size="20"
         layout="total, prev, pager, next" :total="total" />

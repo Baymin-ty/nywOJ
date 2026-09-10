@@ -1,6 +1,6 @@
 <template>
   <div class="homepage-settings">
-    <header class="page-head">
+    <header class="page-head ui-card ui-page-card">
       <div>
         <div class="eyebrow">ADMIN</div>
         <h1>首页设置</h1>
@@ -18,7 +18,7 @@
       </div>
     </header>
 
-    <section class="panel" v-loading="loading">
+    <section class="panel ui-card" v-loading="loading">
       <div class="panel-title">
         <el-icon><Setting /></el-icon>
         首页模块

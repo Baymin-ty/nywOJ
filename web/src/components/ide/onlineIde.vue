@@ -1,7 +1,7 @@
 <template>
   <div class="ide-page">
     <div class="ide-shell">
-      <div v-if="mode === 'problem' && problemCtx" class="problem-strip">
+      <div v-if="mode === 'problem' && problemCtx" class="problem-strip ui-card">
         <div class="problem-title">#{{ problemCtx.pid }} {{ problemCtx.title }}</div>
         <div class="problem-tags">
           <el-tag size="small" effect="plain">{{ problemCtx.summary && problemCtx.summary.label }}</el-tag>
@@ -11,7 +11,7 @@
       </div>
 
       <div class="ide-grid">
-        <section class="ide-panel editor-panel">
+        <section class="ide-panel editor-panel ui-card">
           <div class="panel-head editor-head">
             <div class="panel-title-wrap">
               <div class="panel-title">编辑器</div>
@@ -109,7 +109,7 @@
           </div>
         </section>
 
-        <section class="ide-panel terminal-panel">
+        <section class="ide-panel terminal-panel ui-card">
           <div class="panel-head">
             <div class="panel-title terminal-title">
               终端

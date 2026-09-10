@@ -1,6 +1,6 @@
 <template>
   <div class="migration-page">
-    <header class="page-head">
+    <header class="page-head ui-card ui-page-card">
       <div>
         <div class="eyebrow">ADMIN</div>
         <h1>迁移工具</h1>
@@ -11,7 +11,7 @@
     </header>
 
     <div class="migration-grid">
-      <section class="panel">
+      <section class="panel ui-card">
         <div class="panel-title">
           <el-icon><Download /></el-icon>
           导出 JSON
@@ -27,7 +27,7 @@
         </el-button>
       </section>
 
-      <section class="panel">
+      <section class="panel ui-card">
         <div class="panel-title">
           <el-icon><UploadFilled /></el-icon>
           导入 JSON
@@ -55,7 +55,7 @@
       </section>
     </div>
 
-    <section class="panel summary-panel">
+    <section class="panel summary-panel ui-card">
       <div class="panel-title">
         <el-icon><Tickets /></el-icon>
         预检结果

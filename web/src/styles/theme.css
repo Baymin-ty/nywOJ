@@ -1,0 +1,323 @@
+/* Shared surfaces and controls for public pages, account pages and workspaces. */
+:root {
+  color-scheme: light;
+  --oj-bg: #ffffff;
+  --oj-surface: #ffffff;
+  --oj-surface-soft: #f8faff;
+  --oj-text: #1c2536;
+  --oj-muted: #657187;
+  --oj-border: #e4e9f1;
+  --oj-radius: 14px;
+  --oj-space: 24px;
+  --oj-shadow: 0 2px 5px rgb(24 39 75 / 2%), 0 8px 28px rgb(24 39 75 / 4%);
+  --oj-page-width: 1440px;
+  --el-color-primary: #3167e3;
+  --el-color-primary-light-3: #6f95eb;
+  --el-color-primary-light-5: #98b3f1;
+  --el-color-primary-light-7: #c1d2f7;
+  --el-color-primary-light-8: #d6e1f9;
+  --el-color-primary-light-9: #eef3ff;
+  --el-color-primary-dark-2: #2752b6;
+  --el-text-color-primary: var(--oj-text);
+  --el-text-color-regular: #48556a;
+  --el-text-color-secondary: var(--oj-muted);
+  --el-text-color-placeholder: #7e8a9d;
+  --el-border-color: #d8e0eb;
+  --el-border-color-light: var(--oj-border);
+  --el-border-color-lighter: #edf0f5;
+  --el-bg-color: var(--oj-surface);
+  --el-bg-color-page: var(--oj-bg);
+  --el-fill-color-blank: #fff;
+  --el-fill-color-light: #f8faff;
+  --el-border-radius-base: 8px;
+  --el-box-shadow-light: var(--oj-shadow);
+  --el-box-shadow: 0 12px 40px rgb(24 39 75 / 10%);
+  --el-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+
+body,
+#app {
+  color: var(--oj-text);
+  background: var(--oj-bg);
+  font-family: var(--el-font-family);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+::selection { background: #dce8ff; }
+
+.app-shell > .el-main {
+  padding: 28px 32px 44px;
+  overflow: visible;
+}
+
+#main-content:focus-visible { outline: none; }
+
+/* Use the same surface for Element Plus cards and custom workspace panels. */
+#main-content .el-card,
+#main-content .ui-card {
+  min-width: 0;
+  border: 1px solid var(--oj-border);
+  border-radius: var(--oj-radius);
+  background: var(--oj-surface);
+  box-shadow: var(--oj-shadow);
+}
+
+#main-content .el-card {
+  --el-card-padding: var(--oj-space);
+}
+
+#main-content .el-card__header {
+  padding: 18px var(--oj-space);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+#main-content .el-card__body {
+  padding: var(--oj-space);
+}
+
+#main-content .ui-page-card {
+  width: 100%;
+  padding: var(--oj-space);
+}
+
+#main-content .ui-list-page {
+  max-width: var(--oj-page-width);
+  margin: 0 auto;
+}
+
+#main-content .ui-page-header,
+#main-content .ui-page-card > .sub-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 0 20px;
+  margin: 0 0 20px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  text-align: left;
+}
+
+#main-content .card-header {
+  height: auto !important;
+  min-height: 28px;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--oj-text);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-align: left;
+}
+
+#main-content .card-header .title {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#main-content .sub-title,
+#main-content .lb-title,
+#main-content .noti-list-head h2 {
+  margin: 0;
+  color: var(--oj-text);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+#main-content .ui-page-header > .el-pagination,
+#main-content .ui-page-card > .sub-header > .el-pagination {
+  margin-left: auto;
+}
+
+#main-content .ui-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  margin: 0 0 20px;
+  text-align: left;
+  background: var(--oj-surface-soft);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+}
+
+#main-content .ui-filter-bar .el-form--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#main-content .ui-filter-bar .el-form-item {
+  margin: 0;
+}
+
+#main-content .ui-filter-bar .filter-actions {
+  margin-left: auto;
+}
+
+.el-button {
+  font-weight: 500;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+
+.el-button:not(.el-button--small, .is-text, .is-link, .is-circle) {
+  min-height: 36px;
+}
+
+.el-button-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.el-button-group > .el-button {
+  border-radius: var(--el-border-radius-base) !important;
+  margin-left: 0 !important;
+}
+
+.el-button--primary:not(.is-plain, .is-link, .is-text) {
+  box-shadow: 0 2px 4px rgb(49 103 227 / 12%);
+}
+
+.el-form-item__label { font-weight: 500; }
+.el-input__wrapper,
+.el-select__wrapper { border-radius: var(--el-border-radius-base); }
+.el-tag { font-weight: 500; }
+
+#main-content .rlink { color: var(--el-color-primary); }
+#main-content .rlink:hover { color: var(--el-color-primary-dark-2); }
+
+#main-content .el-table {
+  --el-table-header-bg-color: var(--oj-surface-soft);
+  --el-table-header-text-color: #647087;
+  --el-table-text-color: #48556a;
+  --el-table-row-hover-bg-color: #f5f8ff;
+  --el-table-border-color: var(--el-border-color-lighter);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+#main-content .el-table th.el-table__cell {
+  padding: 12px 0;
+  font-weight: 600;
+}
+
+#main-content .el-table td.el-table__cell { padding: 13px 0; }
+#main-content .el-table .cell { line-height: 1.6; }
+.el-pagination { font-weight: 500; }
+.el-pagination .el-pager li,
+.el-pagination button { border-radius: 8px; }
+.el-pagination .el-pager li.is-active { background: var(--el-color-primary-light-9); }
+.el-tabs__item { font-weight: 500; }
+.el-tabs__nav-wrap::after { height: 1px; }
+.el-dialog { border-radius: var(--oj-radius); }
+.el-dialog__title { font-weight: 650; }
+.el-empty__description p { color: var(--oj-muted); }
+
+/* Align legacy multi-column cards with the same page edge and spacing. */
+#main-content .ui-card-grid {
+  max-width: var(--oj-page-width);
+  margin: 0 auto;
+}
+
+#main-content .ui-card-grid > .el-col { padding: 0 10px; }
+#main-content .ui-card-grid > .el-col:first-child { padding-left: 0; }
+#main-content .ui-card-grid > .el-col:last-child { padding-right: 0; }
+#main-content .ui-card-grid .box-card { margin: 0 0 20px; }
+
+#main-content .ui-admin-layout {
+  --admin-bg: var(--oj-bg);
+  --admin-border: var(--oj-border);
+  --admin-accent: var(--el-color-primary);
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 0;
+  gap: 20px;
+  background: var(--oj-bg);
+  height: calc(100dvh - 132px);
+}
+
+#main-content .ui-admin-layout .sidebar-item {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  background-color: transparent;
+}
+
+#main-content .ui-admin-layout .sidebar-item:hover { background: var(--oj-surface-soft); }
+#main-content .ui-admin-layout .sidebar-item.active { background: var(--el-color-primary-light-9); }
+#main-content .ui-admin-layout h1 { font-size: 22px; font-weight: 650; }
+#main-content .ui-admin-layout .sidebar-label { font-size: 12px; }
+
+#main-content .ai-page > .ui-card {
+  margin-bottom: 20px;
+  padding: var(--oj-space);
+}
+
+#main-content .ide-page { --ide-main-y-padding: 72px; }
+
+@media (max-width: 991px) {
+  #main-content .ui-card-grid > .el-col { padding: 0; }
+}
+
+/* Authentication forms share a calm, centered card with comfortable controls. */
+#main-content .ui-auth-page {
+  width: 100%;
+  max-width: 460px;
+  margin: 32px auto 48px;
+}
+
+#main-content .ui-auth-page .el-card__header { padding: 24px 28px 20px; }
+#main-content .ui-auth-page .el-card__body { padding: 24px 28px; }
+#main-content .ui-auth-page .card-header { font-size: 24px; }
+#main-content .ui-auth-page .el-input__wrapper { min-height: 42px; }
+
+#footer {
+  height: auto;
+  padding: 22px 16px 26px;
+  margin: 0;
+  border-top: 1px solid var(--el-border-color-lighter);
+  color: var(--oj-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+#footer a { color: inherit; text-decoration: none; }
+#footer a:hover { color: var(--el-color-primary); }
+#footer .footer-brand { color: var(--oj-text); font-weight: 650; }
+.footer-separator { margin: 0 8px; }
+
+@media (max-width: 1100px) {
+  #main-content .ui-filter-bar .filter-actions { margin-left: 0; }
+}
+
+@media (max-width: 768px) {
+  :root { --oj-space: 16px; --oj-radius: 12px; }
+  .app-shell > .el-main { padding: 16px 12px 28px !important; }
+  #main-content .el-card__header { padding: 16px; }
+  #main-content .ui-page-card { padding: 16px; }
+  #main-content .ui-page-header,
+  #main-content .ui-page-card > .sub-header { gap: 12px; padding-bottom: 16px; margin-bottom: 16px; }
+  #main-content .sub-title,
+  #main-content .lb-title { font-size: 18px; }
+  #main-content .ui-filter-bar { padding: 12px; gap: 10px; margin-bottom: 16px; }
+  #main-content .ui-filter-bar .el-form--inline { display: grid; width: 100%; }
+  #main-content .ui-filter-bar .filter-actions { justify-content: flex-start; }
+  #main-content .ui-card-grid > .el-col { padding: 0; }
+  #main-content .ui-card-grid .box-card { margin: 0 0 16px; }
+  #main-content .ui-auth-page { margin: 16px auto 32px; }
+  #main-content .ui-auth-page .el-card__header { padding: 22px 20px 18px; }
+  #main-content .ui-auth-page .el-card__body { padding: 20px; }
+  #main-content .ui-admin-layout { height: auto; gap: 16px; }
+  #main-content .ui-admin-layout .sidebar-item { width: auto; min-height: 44px; }
+  #main-content .ui-page-header > .el-pagination,
+  #main-content .ui-page-card > .sub-header > .el-pagination { order: 3; flex-basis: 100%; }
+}

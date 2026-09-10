@@ -1,6 +1,6 @@
 <template>
-  <div class="contest-page">
-    <div class="sub-header">
+  <div class="contest-page ui-list-page ui-card ui-page-card">
+    <div class="sub-header ui-page-header">
       <span class="sub-title">作业列表</span>
       <el-pagination @current-change="handleCurrentChange" :current-page="currentPage" :page-size="20"
         layout="total, prev, pager, next" :total="total"></el-pagination>
@@ -16,7 +16,7 @@
             </el-button>
           </template>
         </el-popconfirm>
-        <el-button type="primary" @click="all">
+        <el-button plain :loading="!finished" @click="all">
           <el-icon class="el-icon--left">
             <Refresh />
           </el-icon>
@@ -137,6 +137,8 @@ export default {
         this.finished = true;
       }).catch(err => {
         this.$message.error('获取作业列表失败' + err.message);
+      }).finally(() => {
+        this.finished = true;
       });
     },
     handleCurrentChange(val) {

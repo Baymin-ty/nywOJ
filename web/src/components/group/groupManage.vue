@@ -1,6 +1,6 @@
 <template>
   <div class="group-page">
-    <header class="page-head">
+    <header class="page-head ui-card ui-page-card">
       <div>
         <div class="eyebrow">ADMIN</div>
         <h1>用户组</h1>
@@ -20,7 +20,7 @@
       </div>
     </header>
 
-    <section class="panel">
+    <section class="panel ui-card">
       <div class="panel-title">
         <el-icon><UserFilled /></el-icon>
         用户组列表
@@ -38,7 +38,7 @@
           </template>
 
           <div class="group-body">
-            <div class="member-panel">
+            <div class="member-panel ui-card">
               <div class="panel-head">
                 <span>成员</span>
                 <div v-if="g.isAdmin" class="member-add">
@@ -85,7 +85,7 @@
               </el-table>
             </div>
 
-            <div v-if="canManage" class="admin-panel">
+            <div v-if="canManage" class="admin-panel ui-card">
               <el-tabs model-value="grant">
                 <el-tab-pane label="组权限" name="grant">
                   <div class="grant-form">

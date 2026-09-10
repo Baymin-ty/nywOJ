@@ -1,5 +1,5 @@
 <template>
-  <el-row class="problem-edit-page">
+  <el-row class="problem-edit-page ui-card-grid">
     <el-col :xs="24" :sm="24" :md="17">
       <el-card class="box-card" shadow="hover">
         <template #header>

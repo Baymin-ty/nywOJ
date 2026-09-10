@@ -1,16 +1,17 @@
 <template>
-  <div class="perm-page" :class="{ embedded }">
+  <div class="perm-page ui-admin-layout" :class="{ embedded }">
     <!-- Sidebar -->
-    <aside class="perm-sidebar">
+    <aside class="perm-sidebar ui-card">
       <div class="sidebar-header">
         <div class="sidebar-label">ADMIN</div>
         <div class="sidebar-title">权限管理中心</div>
       </div>
-      <div
+      <button type="button"
         v-for="item in sidebarItems"
         :key="item.id"
         class="sidebar-item"
         :class="{ active: activeTab === item.id }"
+        :aria-current="activeTab === item.id ? 'page' : undefined"
         @click="activeTab = item.id"
       >
         <el-icon :size="16"><component :is="item.icon" /></el-icon>
@@ -18,7 +19,7 @@
         <span v-if="item.badge != null" class="sidebar-badge" :class="{ active: activeTab === item.id }">
           {{ item.badge }}
         </span>
-      </div>
+      </button>
     </aside>
 
     <!-- Main content -->
@@ -26,7 +27,7 @@
       <!-- Users tab -->
       <div v-if="activeTab === 'users'" class="tab-layout users-layout">
         <!-- Stats strip -->
-        <div class="stat-strip" v-if="stats">
+        <div class="stat-strip ui-card" v-if="stats">
           <div v-for="(s, i) in statItems" :key="s.label" class="stat-item" :style="{ borderRight: i < statItems.length - 1 ? '1px solid #ebeef5' : 'none' }">
             <div class="stat-icon" :style="{ background: s.color + '15', color: s.color }">
               <el-icon :size="18"><component :is="s.icon" /></el-icon>
@@ -39,7 +40,7 @@
         </div>
 
         <!-- Toolbar -->
-        <div class="toolbar">
+        <div class="toolbar ui-card">
           <div class="search-box">
             <el-icon class="search-icon"><Search /></el-icon>
             <input v-model="filter.q" placeholder="搜索 用户名 / UID / 邮箱" class="search-input" @keyup.enter="onFilterChange" @input="onSearchInput" />
@@ -63,7 +64,7 @@
         </div>
 
         <!-- Table -->
-        <div class="user-table-wrap list-table-wrap">
+        <div class="user-table-wrap list-table-wrap ui-card">
           <div class="table-scroll">
             <table class="user-table" v-loading="loading">
               <thead>
@@ -200,7 +201,7 @@
 
       <!-- Role × Permission Matrix tab -->
       <div v-if="activeTab === 'matrix'">
-        <div class="section-header">
+        <div class="section-header ui-card">
           <div>
             <div class="section-title">角色 × 权限矩阵</div>
             <div class="section-subtitle">
@@ -213,7 +214,7 @@
             <el-button v-if="isRoot" size="small" type="primary" icon="Plus" @click="openCreateRole">新建自定义角色</el-button>
           </div>
         </div>
-        <div class="matrix-wrap">
+        <div class="matrix-wrap ui-card">
           <table class="matrix-table">
             <thead>
               <tr>
@@ -276,7 +277,7 @@
 
       <!-- Permission catalog tab -->
       <div v-if="activeTab === 'catalog'">
-        <div class="toolbar" style="margin-bottom: 10px;">
+        <div class="toolbar ui-card" style="margin-bottom: 10px;">
           <div class="search-box catalog-search-box">
             <el-icon class="search-icon"><Search /></el-icon>
             <input v-model="catalogFilter" placeholder="按 key 或名称搜索" class="search-input" />
@@ -286,7 +287,7 @@
           </div>
         </div>
         <template v-for="g in permGroupsFiltered" :key="g.group">
-          <div class="catalog-group" v-if="g.perms.length">
+          <div class="catalog-group ui-card" v-if="g.perms.length">
             <div class="catalog-group-header" :style="{ background: groupColor(g.group) + '08' }">
               <span class="group-tag" :style="{ background: groupColor(g.group) + '15', color: groupColor(g.group) }">{{ groupLabel(g.group) }}</span>
               <span class="catalog-group-name">{{ groupLabel(g.group) }}</span>
@@ -310,7 +311,7 @@
 
       <!-- Audit log tab -->
       <div v-if="activeTab === 'audit'" class="tab-layout audit-layout">
-        <div class="section-header">
+        <div class="section-header ui-card">
           <div>
             <div class="section-title">审计日志</div>
             <div class="section-subtitle">权限敏感操作的完整轨迹 · 需要 <code>audit.view</code></div>
@@ -319,7 +320,7 @@
             <el-button size="small" plain icon="Refresh" @click="loadAuditLog">刷新</el-button>
           </div>
         </div>
-        <div class="toolbar audit-toolbar">
+        <div class="toolbar audit-toolbar ui-card">
           <el-input v-model="auditFilter.actorUid" class="audit-uid-filter" clearable placeholder="UID"
             @keyup.enter="onAuditFilterChange" @clear="onAuditFilterChange" />
           <el-select v-model="auditFilter.eventType" class="audit-event-filter" placeholder="全部事件" clearable filterable @change="onAuditFilterChange">
@@ -332,7 +333,7 @@
           <el-button size="small" type="primary" plain @click="onAuditFilterChange">筛选</el-button>
           <el-button size="small" plain @click="resetAuditFilter">重置</el-button>
         </div>
-        <div class="user-table-wrap list-table-wrap">
+        <div class="user-table-wrap list-table-wrap ui-card">
           <div class="table-scroll">
             <table class="user-table" v-loading="auditLoading">
               <thead>

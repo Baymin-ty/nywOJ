@@ -144,13 +144,24 @@ const cleanString = (value, maxChars = 100) => String(value == null ? '' : value
 
 const cloneJson = (value) => JSON.parse(JSON.stringify(value));
 
+// 输出长度不设默认上限：留空 / 0 / 负数都表示「不限制」，请求里干脆不带
+// max_tokens，由模型自己的上限兜底 —— 长题面被截断比跑久了更难受，而流式生成
+// 用户随时可以停（req close 会 abort 上游）。真想要硬顶就在 config 里写正整数，
+// 写多少是多少，不再钳到 32000。
+const resolveMaxTokens = (raw) => {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.floor(n);
+};
+
 const globalLlmOptions = () => {
   const conf = config.LLM || config.llm || config.AI || config.ai || config.OPENAI || {};
   return {
     defaultBaseUrl: cleanString(conf.baseUrl || conf.baseURL || conf.BASE_URL || DEFAULT_BASE_URL, 300),
     defaultModel: cleanString(conf.model || DEFAULT_MODEL, 120) || DEFAULT_MODEL,
     timeout: Math.max(3000, Math.min(Number(process.env.LLM_TIMEOUT || conf.timeout || 120000), 240000)),
-    maxTokens: Math.max(1024, Math.min(Number(process.env.LLM_MAX_TOKENS || conf.maxTokens || 8192), 32000)),
+    maxTokens: resolveMaxTokens(process.env.LLM_MAX_TOKENS ?? conf.maxTokens),
   };
 };
 
@@ -891,9 +902,9 @@ const chatCompletion = async (llm, payload) => {
     model: payload.model || llm.model,
     messages: payload.messages,
     temperature: payload.temperature,
-    max_tokens: llm.maxTokens,
     response_format: { type: 'json_object' },
   };
+  if (llm.maxTokens) body.max_tokens = llm.maxTokens;
   const headers = {
     Authorization: `Bearer ${llm.apiKey}`,
     'Content-Type': 'application/json',
@@ -937,10 +948,10 @@ const chatCompletionStream = async (llm, payload, hooks) => {
     model: payload.model || llm.model,
     messages: payload.messages,
     temperature: payload.temperature,
-    max_tokens: llm.maxTokens,
     stream: true,
     response_format: { type: 'json_object' },
   };
+  if (llm.maxTokens) baseBody.max_tokens = llm.maxTokens;
   const controller = payload.controller;
   let res = await postChatStream(llm, baseBody, controller && controller.signal);
 

@@ -164,8 +164,10 @@ router.post('/api/problem/createFileAccess', problem.createFileAccess);
 router.get('/api/problem/exportProblem', problemPackage.directExport);
 router.post('/api/problem/exportProblem', problemPackage.directExport);
 router.get('/api/problem/signedExportProblem', problemPackage.signedExport);
-router.post('/api/problem/previewProblemImport', requirePermission('problem.create'), problemPackage.packageUpload.single('file'), problemPackage.previewProblemImport);
-router.post('/api/problem/importProblem', requirePermission('problem.create'), problemPackage.importProblem);
+// 导入两条路由对 problem.personal 也放行：没有 problem.create 的普通用户只能导进
+// 个人题库，落哪个库由 package.js 的 resolveImportScope 定夺。
+router.post('/api/problem/previewProblemImport', requirePermission(['problem.create', 'problem.personal']), problemPackage.packageUpload.single('file'), problemPackage.previewProblemImport);
+router.post('/api/problem/importProblem', requirePermission(['problem.create', 'problem.personal']), problemPackage.importProblem);
 router.post('/api/problem/ai/config', problemAi.getConfig);
 router.post('/api/problem/ai/saveConfig', problemAi.saveConfig);
 router.post('/api/problem/ai/models', problemAi.listModels);

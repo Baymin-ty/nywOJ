@@ -1,7 +1,7 @@
 <template>
   <div class="discussion-edit">
-    <section class="editor-panel" v-loading="loading">
-      <div class="sub-header">
+    <section class="editor-panel ui-card ui-page-card" v-loading="loading">
+      <div class="sub-header ui-page-header">
         <div class="sub-title-wrap">
           <span class="sub-title">编辑讨论</span>
         </div>

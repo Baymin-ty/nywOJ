@@ -1,6 +1,6 @@
 <template>
-  <div class="problem-page">
-    <div class="sub-header">
+  <div class="problem-page ui-list-page ui-card ui-page-card">
+    <div class="sub-header ui-page-header">
       <span class="sub-title">题目列表</span>
       <el-pagination @current-change="handleCurrentChange" :current-page="currentPage" :page-size="20"
         layout="total, prev, pager, next" :total="total"></el-pagination>
@@ -23,7 +23,7 @@
             </el-button>
           </template>
         </el-popconfirm>
-        <el-button type="primary" @click="all">
+        <el-button plain :loading="!finished" @click="all">
           <el-icon class="el-icon--left">
             <Refresh />
           </el-icon>
@@ -33,29 +33,29 @@
       <input ref="problemPackageInput" class="package-file-input" type="file" accept=".zip,application/zip"
         @change="previewProblemPackage" />
     </div>
-    <div class="filter-row">
+    <div class="filter-row ui-filter-bar">
         <el-form :inline="true" :model="filter">
           <el-form-item>
-            <el-input v-model="pid" type="text" placeholder="pid跳转" style="width: 70px;"
-              @keyup.enter="this.$router.push('/problem/' + pid)" />
+            <el-input v-model="pid" type="text" inputmode="numeric" aria-label="输入题号后按回车跳转" placeholder="题号 ↵" style="width: 110px;"
+              @keyup.enter="openProblem" />
           </el-form-item>
           <el-form-item>
-            <el-input v-model="filter.name" type="text" placeholder="题目标题或内容" style="width: 140px;" @keyup.enter="all" />
+            <el-input v-model="filter.name" type="text" clearable aria-label="搜索题目标题或内容" placeholder="搜索题目标题或内容" style="width: 220px;" @keyup.enter="applyFilters" @clear="applyFilters" />
           </el-form-item>
           <el-form-item>
             <el-select v-model="filter.publisherUid" filterable clearable placeholder="出题人" style="width: 160px;"
-              @change="all">
+              @change="applyFilters">
               <el-option v-for="p in publisherList" :key="p.publisher" :label="p.name" :value="p.publisher" />
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-select v-model="filter.level" placeholder="难度评级" style="width: 120px;" @change="all">
+            <el-select v-model="filter.level" placeholder="难度评级" style="width: 120px;" @change="applyFilters">
               <el-option v-for="it in levels" :key="it.index" :label="it.label" :value="it.index" />
             </el-select>
           </el-form-item>
           <el-form-item>
             <el-select v-model="filter.tags" multiple filterable clearable placeholder="题目标签" style="width: 300px;"
-              @change="all">
+              @change="applyFilters">
               <el-option v-for="tag in tagList" :key="tag" :label="tag" :value="tag">
                 <el-tag type="info" :color="getTagColor(tag)">
                   <span class="tag-text">{{ tag }} </span>
@@ -65,11 +65,11 @@
           </el-form-item>
         </el-form>
         <el-button-group class="filter-actions">
-          <el-button type="primary" @click="all">
-            筛选记录
+          <el-button type="primary" :loading="!finished" @click="applyFilters">
+            搜索题目
           </el-button>
-          <el-button type="success" @click="clear">
-            显示全部
+          <el-button @click="clear">
+            重置筛选
           </el-button>
         </el-button-group>
       </div>
@@ -109,7 +109,7 @@
         <el-table-column prop="level" label="难度评级" width="150px">
           <template #default="scope">
             <el-button size="small" :color="levels[scope.row.level]?.color ?? '#BFBFBF'" :dark="true"
-              @click="filter.level = scope.row.level, all()">
+              @click="filter.level = scope.row.level, applyFilters()">
               <span class="tag-text"> {{ levels[scope.row.level]?.label ?? '未知难度' }} </span>
             </el-button>
           </template>
@@ -160,7 +160,7 @@
               type="button"
               class="mobile-level-pill"
               :style="{ background: levels[problem.level]?.color || '#909399' }"
-              @click="filter.level = problem.level, all()"
+              @click="filter.level = problem.level, applyFilters()"
             >
               {{ levels[problem.level]?.label || '未知难度' }}
             </button>
@@ -292,6 +292,18 @@ export default {
     }
   },
   methods: {
+    openProblem() {
+      const pid = Number(this.pid);
+      if (!Number.isSafeInteger(pid) || pid <= 0) {
+        this.$message.warning('请输入有效的题号');
+        return;
+      }
+      this.$router.push('/problem/' + pid);
+    },
+    applyFilters() {
+      this.currentPage = 1;
+      this.all();
+    },
     all() {
       this.finished = false;
       let param = {}, url = location.pathname;
@@ -314,6 +326,8 @@ export default {
         this.finished = true;
       }).catch(err => {
         this.$message.error('获取题目列表失败' + err.message);
+      }).finally(() => {
+        this.finished = true;
       });
     },
     handleCurrentChange(val) {
@@ -397,13 +411,14 @@ export default {
       return '#FE4C61';
     },
     clear() {
+      this.pid = '';
       this.filter = {
         name: null,
         level: null,
         tags: [],
         publisherUid: null
       };
-      this.all();
+      this.applyFilters();
     },
     hash(str) {
       let t = 0;
@@ -422,7 +437,7 @@ export default {
       } else {
         list.push(tag);
       }
-      this.all();
+      this.applyFilters();
     },
     switchTag() {
       this.tagVisible = !this.tagVisible;

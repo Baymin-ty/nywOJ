@@ -1,6 +1,6 @@
 <template>
   <div class="monitor-page">
-    <header class="page-head">
+    <header class="page-head ui-card ui-page-card">
       <div>
         <div class="eyebrow">ADMIN</div>
         <h1>评测监控</h1>
@@ -19,19 +19,19 @@
     </header>
 
     <div class="metric-grid">
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">队列等待</div>
         <div class="metric-value">{{ monitor.queue?.waiting ?? 0 }}</div>
       </div>
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">正在评测</div>
         <div class="metric-value">{{ monitor.queue?.running ?? 0 }}</div>
       </div>
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">并发上限</div>
         <div class="metric-value">{{ monitor.queue?.concurrency ?? 0 }}</div>
       </div>
-      <div class="metric" :class="monitor.sandbox?.ok ? 'metric-ok' : 'metric-bad'">
+      <div class="metric ui-card" :class="monitor.sandbox?.ok ? 'metric-ok' : 'metric-bad'">
         <div class="metric-label">Sandbox</div>
         <div class="metric-value">{{ monitor.sandbox?.ok ? '正常' : '异常' }}</div>
         <div class="metric-note">{{ monitor.sandbox?.latency ?? '-' }} ms</div>
@@ -47,7 +47,7 @@
       class="monitor-alert" />
 
     <div class="section-grid">
-      <section class="panel">
+      <section class="panel ui-card">
         <div class="panel-title">提交吞吐</div>
         <div class="throughput">
           <div>
@@ -65,7 +65,7 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel ui-card">
         <div class="panel-title">关键状态</div>
         <el-table :data="monitor.statuses || []" height="220" :cell-style="statusCellStyle"
           :header-cell-style="{ textAlign: 'center' }">
@@ -75,7 +75,7 @@
       </section>
     </div>
 
-    <section class="panel clients-card">
+    <section class="panel clients-card ui-card">
       <div class="client-title-row panel-title">
         <span>注册评测机</span>
         <span class="client-note">队列显示为 运行 / 等待 / 并发</span>
@@ -197,7 +197,7 @@
     </section>
 
     <div class="section-grid">
-      <section class="panel">
+      <section class="panel ui-card">
         <div class="panel-title">评测机近 24 小时</div>
         <el-table :data="monitor.machines || []" height="260" :header-cell-style="{ textAlign: 'center' }"
           :cell-style="{ textAlign: 'center' }">
@@ -207,7 +207,7 @@
         </el-table>
       </section>
 
-      <section class="panel">
+      <section class="panel ui-card">
         <div class="panel-title">最近异常</div>
         <el-table :data="monitor.recentFailures || []" height="260" :header-cell-style="{ textAlign: 'center' }"
           :cell-style="failureCellStyle">

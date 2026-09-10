@@ -1,5 +1,5 @@
 <template>
-  <div class="forgot">
+  <div class="forgot ui-auth-page">
     <el-card class="box-card" shadow="hover">
       <template #header>
         <div class="card-header">找回密码</div>

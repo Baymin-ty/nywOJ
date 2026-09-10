@@ -1,6 +1,6 @@
 <template>
   <div class="tag-page">
-    <header class="page-head">
+    <header class="page-head ui-card ui-page-card">
       <div>
         <div class="eyebrow">ADMIN</div>
         <h1>题目标签</h1>
@@ -11,7 +11,7 @@
       </div>
     </header>
 
-    <section class="panel">
+    <section class="panel ui-card">
       <div class="panel-title">
         <el-icon><Operation /></el-icon>
         标签目录
@@ -70,7 +70,7 @@
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel ui-card">
       <div class="panel-title">
         <el-icon><Grid /></el-icon>
         现有标签

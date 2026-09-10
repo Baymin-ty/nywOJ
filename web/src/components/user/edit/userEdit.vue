@@ -1,5 +1,5 @@
 <template>
-  <div class="user-edit-page">
+  <div class="user-edit-page ui-card ui-page-card">
     <el-tabs v-model="activeName" class="user-edit-tabs" @tab-change="switchTab" tab-position="left">
       <el-tab-pane name="profile">
         <template #label>

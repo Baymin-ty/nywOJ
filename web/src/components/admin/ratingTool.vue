@@ -1,6 +1,6 @@
 <template>
   <div class="rating-page">
-    <header class="page-head">
+    <header class="page-head ui-card ui-page-card">
       <div>
         <div class="eyebrow">ADMIN</div>
         <h1>Rating 管理</h1>
@@ -37,67 +37,67 @@
     </header>
 
     <section class="metrics-grid">
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">已结束比赛</div>
         <div class="metric-value">{{ stats.doneContestCount || 0 }}</div>
       </div>
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">参与 Rating</div>
         <div class="metric-value">{{ stats.ratingEnabledContestCount || 0 }}</div>
       </div>
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">已结算比赛</div>
         <div class="metric-value">{{ stats.ratedContestCount || 0 }}</div>
       </div>
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">Rating 记录</div>
         <div class="metric-value">{{ stats.ratingRowCount || 0 }}</div>
       </div>
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">已评级用户</div>
         <div class="metric-value">{{ stats.activeRatedUserCount == null ? (stats.ratedUserCount || 0) : stats.activeRatedUserCount }}</div>
         <div class="metric-sub" v-if="stats.ratedUserCount != null">
           总 {{ stats.ratedUserCount || 0 }}<span v-if="stats.inactiveRatedUserCount"> · 禁用 {{ stats.inactiveRatedUserCount }}</span>
         </div>
       </div>
-      <div class="metric" :class="{ stale: stats.pendingRatedContestCount }">
+      <div class="metric ui-card" :class="{ stale: stats.pendingRatedContestCount }">
         <div class="metric-label">待结算</div>
         <div class="metric-value">{{ stats.pendingRatedContestCount || 0 }}</div>
       </div>
-      <div class="metric">
+      <div class="metric ui-card">
         <div class="metric-label">样本不足</div>
         <div class="metric-value">{{ stats.sampleInsufficientContestCount || 0 }}</div>
       </div>
-      <div class="metric" :class="{ stale: stats.pendingJudgementCount }">
+      <div class="metric ui-card" :class="{ stale: stats.pendingJudgementCount }">
         <div class="metric-label">待测提交</div>
         <div class="metric-value">{{ stats.pendingJudgementCount || 0 }}</div>
       </div>
-      <div class="metric" :class="{ stale: stats.invalidLastSubmissionCount }">
+      <div class="metric ui-card" :class="{ stale: stats.invalidLastSubmissionCount }">
         <div class="metric-label">无效最后提交</div>
         <div class="metric-value">{{ stats.invalidLastSubmissionCount || 0 }}</div>
         <div class="metric-sub" v-if="stats.invalidLastSubmissionContestCount">
           涉及 {{ stats.invalidLastSubmissionContestCount || 0 }} 场
         </div>
       </div>
-      <div class="metric" :class="{ stale: stats.ratingDriftContestCount }">
+      <div class="metric ui-card" :class="{ stale: stats.ratingDriftContestCount }">
         <div class="metric-label">需重算</div>
         <div class="metric-value">{{ stats.ratingDriftContestCount || 0 }}</div>
       </div>
-      <div class="metric" :class="{ stale: stats.staleRatingRowCount }">
+      <div class="metric ui-card" :class="{ stale: stats.staleRatingRowCount }">
         <div class="metric-label">旧记录</div>
         <div class="metric-value">{{ stats.staleRatingRowCount || 0 }}</div>
         <div class="metric-sub" v-if="stats.nullKeyRatingRowCount">
           主键为空 {{ stats.nullKeyRatingRowCount }}
         </div>
       </div>
-      <div class="metric" :class="{ stale: stats.duplicateRatingRowCount }">
+      <div class="metric ui-card" :class="{ stale: stats.duplicateRatingRowCount }">
         <div class="metric-label">重复记录</div>
         <div class="metric-value">{{ stats.duplicateRatingRowCount || 0 }}</div>
         <div class="metric-sub" v-if="stats.duplicateRatingPairCount">
           {{ stats.duplicateRatingPairCount || 0 }} 组
         </div>
       </div>
-      <div class="metric" :class="{ stale: stats.ratingUniqueConstraintReady === false }">
+      <div class="metric ui-card" :class="{ stale: stats.ratingUniqueConstraintReady === false }">
         <div class="metric-label">唯一约束</div>
         <div class="metric-value constraint-state">
           {{ stats.ratingUniqueConstraintReady == null ? '-' : (stats.ratingUniqueConstraintReady ? '正常' : '未恢复') }}
@@ -106,7 +106,7 @@
           已用唯一键保护
         </div>
       </div>
-      <div class="metric" :class="{ stale: stats.ratingAuxiliaryIndexesReady === false }">
+      <div class="metric ui-card" :class="{ stale: stats.ratingAuxiliaryIndexesReady === false }">
         <div class="metric-label">辅助索引</div>
         <div class="metric-value constraint-state">
           {{ stats.ratingAuxiliaryIndexesReady == null ? '-' : (stats.ratingAuxiliaryIndexesReady ? '正常' : '缺失') }}
@@ -115,7 +115,7 @@
           {{ ratingAuxiliaryIndexText }}
         </div>
       </div>
-      <div class="metric" :class="{ stale: stats.ratingCacheMismatchCount }">
+      <div class="metric ui-card" :class="{ stale: stats.ratingCacheMismatchCount }">
         <div class="metric-label">缓存差异</div>
         <div class="metric-value">{{ stats.activeRatingCacheMismatchCount == null ? (stats.ratingCacheMismatchCount || 0) : stats.activeRatingCacheMismatchCount }}</div>
         <div class="metric-sub" v-if="stats.ratingCacheMismatchCount != null">
@@ -147,7 +147,7 @@
     <el-alert v-if="stats.ratingDriftTimelineBlocked" class="stale-alert" type="info" show-icon :closable="false"
       :title="driftAuditBlockedText" />
 
-    <section class="panel" v-if="staleRatings.length || stats.staleRatingContestCount">
+    <section class="panel ui-card" v-if="staleRatings.length || stats.staleRatingContestCount">
       <div class="panel-title">
         <el-icon><Tickets /></el-icon>
         旧记录
@@ -181,7 +181,7 @@
       </el-table>
     </section>
 
-    <section class="panel" v-if="duplicateRatings.length || stats.duplicateRatingPairCount">
+    <section class="panel ui-card" v-if="duplicateRatings.length || stats.duplicateRatingPairCount">
       <div class="panel-title">
         <el-icon><Tickets /></el-icon>
         重复记录
@@ -229,7 +229,7 @@
       </el-table>
     </section>
 
-    <section class="panel" v-if="cacheMismatches.length || stats.ratingCacheMismatchCount">
+    <section class="panel ui-card" v-if="cacheMismatches.length || stats.ratingCacheMismatchCount">
       <div class="panel-title">
         <el-icon><DataLine /></el-icon>
         缓存差异
@@ -264,7 +264,7 @@
       </el-table>
     </section>
 
-    <section class="panel" v-if="judging.length || stats.pendingJudgementCount">
+    <section class="panel ui-card" v-if="judging.length || stats.pendingJudgementCount">
       <div class="panel-title">
         <el-icon><Warning /></el-icon>
         等待测评
@@ -325,7 +325,7 @@
       </div>
     </section>
 
-    <section class="panel" v-if="invalidLastSubmissions.length || stats.invalidLastSubmissionCount">
+    <section class="panel ui-card" v-if="invalidLastSubmissions.length || stats.invalidLastSubmissionCount">
       <div class="panel-title">
         <el-icon><Warning /></el-icon>
         无效最后提交
@@ -412,7 +412,7 @@
       </div>
     </section>
 
-    <section class="panel" v-if="drift.length || stats.ratingDriftContestCount">
+    <section class="panel ui-card" v-if="drift.length || stats.ratingDriftContestCount">
       <div class="panel-title">
         <el-icon><Warning /></el-icon>
         需重算
@@ -482,7 +482,7 @@
       </div>
     </section>
 
-    <section class="panel" v-if="pending.length || stats.pendingRatedContestCount">
+    <section class="panel ui-card" v-if="pending.length || stats.pendingRatedContestCount">
       <div class="panel-title">
         <el-icon><Warning /></el-icon>
         待结算
@@ -558,7 +558,7 @@
       </div>
     </section>
 
-    <section class="panel" v-if="sampleInsufficient.length || stats.sampleInsufficientContestCount">
+    <section class="panel ui-card" v-if="sampleInsufficient.length || stats.sampleInsufficientContestCount">
       <div class="panel-title">
         <el-icon><Tickets /></el-icon>
         样本不足
@@ -588,7 +588,7 @@
       </el-table>
     </section>
 
-    <section class="panel">
+    <section class="panel ui-card">
       <div class="panel-title">
         <el-icon><DataLine /></el-icon>
         最近结算
@@ -612,7 +612,7 @@
       </el-table>
     </section>
 
-    <section class="panel" v-if="lastResult">
+    <section class="panel ui-card" v-if="lastResult">
       <div class="panel-title">
         <el-icon><Tickets /></el-icon>
         {{ lastResult.dryRun ? '重建预检' : '重建结果' }}

@@ -1,5 +1,5 @@
 <template>
-  <div class="login">
+  <div class="login ui-auth-page">
     <el-card class="box-card" shadow="hover" :body-style="{ paddingTop: '5px' }">
       <template #header>
         <div class="card-header">

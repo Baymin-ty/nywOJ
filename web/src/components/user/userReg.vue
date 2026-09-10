@@ -1,5 +1,5 @@
 <template>
-  <div class="reg">
+  <div class="reg ui-auth-page">
     <el-card class="box-card" shadow="hover">
       <template #header>
         <div class="card-header">
