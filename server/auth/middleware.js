@@ -1,10 +1,13 @@
-const { loadEffectivePermissions, can } = require('./policy');
+const { loadEffectivePermissions, can, canScoped } = require('./policy');
 
 // Attaches req.perms and req.can(key, scope?). Always runs after session middleware.
 const attachPermissions = async (req, res, next) => {
   try {
     req.perms = await loadEffectivePermissions(req.session && req.session.uid);
     req.can = (key, scope) => can(req.perms, key, scope);
+    // Scoped-only variant; see policy.canScoped for why a global grant must
+    // sometimes be ignored (personal problem library).
+    req.canScoped = (key, scope) => canScoped(req.perms, key, scope);
     return next();
   } catch (err) {
     return next(err);

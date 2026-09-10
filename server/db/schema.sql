@@ -333,8 +333,10 @@ CREATE TABLE IF NOT EXISTS `problem` (
   `solVisible` tinyint(4) NOT NULL DEFAULT 0,
   `judgeProfile` longtext DEFAULT NULL,
   `displayId` int(11) DEFAULT NULL,
+  `scope` tinyint(4) NOT NULL DEFAULT 0,
   PRIMARY KEY (`pid`),
-  UNIQUE KEY `idx_problem_displayId` (`displayId`)
+  UNIQUE KEY `idx_problem_displayId` (`displayId`),
+  KEY `idx_problem_scope` (`scope`,`pid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -380,6 +382,26 @@ CREATE TABLE IF NOT EXISTS `problemLocale` (
   `updateTime` datetime NOT NULL,
   PRIMARY KEY (`pid`,`locale`),
   KEY `idx_locale` (`locale`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8mb4 */;
+CREATE TABLE IF NOT EXISTS `problemPromotion` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `pid` int(11) NOT NULL,
+  `uid` int(11) NOT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'pending',
+  `pendingFlag` int(11) DEFAULT NULL,
+  `note` text DEFAULT NULL,
+  `reviewer` int(11) DEFAULT NULL,
+  `reviewNote` text DEFAULT NULL,
+  `createTime` datetime NOT NULL,
+  `updateTime` datetime NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pending` (`pendingFlag`),
+  KEY `idx_pid` (`pid`,`id`),
+  KEY `idx_uid` (`uid`,`id`),
+  KEY `idx_status` (`status`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;

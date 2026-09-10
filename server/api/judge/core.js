@@ -442,28 +442,28 @@ exports.getSubmissionList = handler(async (req, res) => {
     || req.can('problem.manage.any')
     || req.can('problem.view.any');
 
-  let visibilityCond = null;
-  if (!canSeeAllNonContest) {
-    const me = req.session.uid || 0;
-    const ownerClause = req.can('problem.manage.self') ? ' OR p.publisher=?' : '';
-    const ownerParams = req.can('problem.manage.self') ? [me] : [];
-
-    // Merge pids from BOTH scoped problem.manage.any and scoped problem.view.any
-    // — view-only collaborators see this pid's submissions just like managers do.
-    const scopedPids = new Set();
-    const perms = req.perms;
-    if (perms && perms.scoped) {
-      for (const key of ['problem.manage.any', 'problem.view.any']) {
-        const bucket = perms.scoped.get(key);
-        if (!bucket) continue;
-        for (const tag of bucket) {
-          const m = /^problem:(\d+)$/.exec(tag);
-          if (m) scopedPids.add(Number(m[1]));
-        }
+  const me = req.session.uid || 0;
+  // Merge pids from BOTH scoped problem.manage.any and scoped problem.view.any
+  // — view-only collaborators see this pid's submissions just like managers do.
+  const scopedPids = new Set();
+  const perms = req.perms;
+  if (perms && perms.scoped) {
+    for (const key of ['problem.manage.any', 'problem.view.any']) {
+      const bucket = perms.scoped.get(key);
+      if (!bucket) continue;
+      for (const tag of bucket) {
+        const m = /^problem:(\d+)$/.exec(tag);
+        if (m) scopedPids.add(Number(m[1]));
       }
     }
-    const scopedIds = [...scopedPids];
-    const scopedClause = scopedIds.length ? ` OR p.pid IN (${scopedIds.map(() => '?').join(',')})` : '';
+  }
+  const scopedIds = [...scopedPids];
+  const scopedClause = scopedIds.length ? ` OR p.pid IN (${scopedIds.map(() => '?').join(',')})` : '';
+
+  let visibilityCond = null;
+  if (!canSeeAllNonContest) {
+    const ownerClause = req.can('problem.manage.self') ? ' OR p.publisher=?' : '';
+    const ownerParams = req.can('problem.manage.self') ? [me] : [];
     visibilityCond = [
       `((s.isPublic=1 AND p.isPublic=1) OR s.uid=?${ownerClause}${scopedClause})`,
       me,
@@ -472,10 +472,26 @@ exports.getSubmissionList = handler(async (req, res) => {
     ];
   }
 
+  // 个人题库门禁，独立于上面的「全看」判断：出题人角色自带的全局
+  // problem.view.any 是为了审主题库的题，不该把别人的私有草稿连同自测代码
+  // 一起端出来。能通看个人题目提交的只有两类人 —— 全局 problem.manage.any
+  // （入库审核要用）和 submission.view.any（判题管理员的本职）。
+  let personalCond = null;
+  if (!req.can('problem.manage.any') && !req.can('submission.view.any')) {
+    const parts = ['p.scope=0', 's.uid=?', 'p.publisher=?'];
+    const personalParams = [me, me];
+    if (scopedIds.length) {
+      parts.push(`p.pid IN (${scopedIds.map(() => '?').join(',')})`);
+      personalParams.push(...scopedIds);
+    }
+    personalCond = [`(${parts.join(' OR ')})`, ...personalParams];
+  }
+
   // Only submission.view.any unlocks cross-contest viewing in this list.
   const restrictToNoContest = !req.body.queryAll || !req.can('submission.view.any');
   const cond = [
     visibilityCond,
+    personalCond,
     restrictToNoContest ? ['s.cid=0'] : ['s.cid=?', req.body.cid],
     ['u.name=?', req.body.name],
     ['p.pid=?', req.body.pid],

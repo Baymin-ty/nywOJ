@@ -101,7 +101,7 @@ exports.getUserInfoList = [
     const list = await db.query(
       `SELECT u.uid, u.name, u.email, u.inUse, u.reg_time AS regDate, u.login_time AS lastLogin,
               u.motto, u.qq,
-              (SELECT COUNT(DISTINCT pid) FROM submission s WHERE s.uid=u.uid AND s.judgeResult=4) AS solved
+              (SELECT COUNT(DISTINCT pid) FROM submission s WHERE s.uid=u.uid AND s.judgeResult=4 AND EXISTS (SELECT 1 FROM problem sp WHERE sp.pid = s.pid AND sp.scope = 0)) AS solved
        FROM userInfo u${join}${where}
        ORDER BY ${sortCol} ${sortDir}
        LIMIT ?,?`,

@@ -275,6 +275,7 @@ need_file "$SERVER_DIR/db/add_virtual.sql"
 need_file "$SERVER_DIR/db/add_notification.sql"
 need_file "$SERVER_DIR/db/add_clarification.sql"
 need_file "$SERVER_DIR/db/add_submissionIndexes.sql"
+need_file "$SERVER_DIR/db/add_personalProblem.sql"
 need_file "$RUST_SANDBOX_DIR/build.sh"
 have node || die "node is required"
 have npm || die "npm is required"
@@ -306,6 +307,7 @@ if [ "$RUN_DB" = "1" ]; then
   mysql_run_file "$SERVER_DIR/db/add_notification.sql"
   mysql_run_file "$SERVER_DIR/db/add_clarification.sql"
   mysql_run_file "$SERVER_DIR/db/add_submissionIndexes.sql"
+  mysql_run_file "$SERVER_DIR/db/add_personalProblem.sql"
 fi
 
 if [ "$RUN_SCHEMA_SYNC" = "1" ]; then

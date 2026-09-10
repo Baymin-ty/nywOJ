@@ -106,6 +106,18 @@
         </el-icon>
         编辑资料
       </el-menu-item>
+      <el-menu-item index="/p/personal">
+        <el-icon>
+          <Files />
+        </el-icon>
+        个人题库
+      </el-menu-item>
+      <el-menu-item v-if="$can('problem.promotion.review')" index="/problem/promotions">
+        <el-icon>
+          <Promotion />
+        </el-icon>
+        题目入库审核
+      </el-menu-item>
       <el-menu-item v-if="$canAny('group.manage','judge.monitor.view','judge.client.manage','problem.tag.manage','system.rating.manage','system.migration.manage','system.homepage.manage')" index="/system">
         <el-icon>
           <Setting />
@@ -178,6 +190,12 @@
             <el-dropdown-item command="/user/edit">
               <el-icon><Edit /></el-icon>编辑资料
             </el-dropdown-item>
+            <el-dropdown-item command="/p/personal">
+              <el-icon><Files /></el-icon>个人题库
+            </el-dropdown-item>
+            <el-dropdown-item v-if="$can('problem.promotion.review')" command="/problem/promotions">
+              <el-icon><Promotion /></el-icon>题目入库审核
+            </el-dropdown-item>
             <el-dropdown-item
               v-if="$canAny('group.manage','judge.monitor.view','judge.client.manage','problem.tag.manage','system.rating.manage','system.migration.manage','system.homepage.manage')"
               command="/system"
@@ -234,6 +252,7 @@
     >
       <el-menu-item index="/"><el-icon><Lollipop /></el-icon><span>首页</span></el-menu-item>
       <el-menu-item index="/problem"><el-icon><Files /></el-icon><span>题库</span></el-menu-item>
+      <el-menu-item v-if="this.$store.state.uid" index="/p/personal"><el-icon><Files /></el-icon><span>个人题库</span></el-menu-item>
       <el-menu-item index="/ide"><el-icon><Monitor /></el-icon><span>在线 IDE</span></el-menu-item>
       <el-menu-item index="/contest"><el-icon><Trophy /></el-icon><span>比赛</span></el-menu-item>
       <el-menu-item index="/homework"><el-icon><Notebook /></el-icon><span>作业</span></el-menu-item>

@@ -50,7 +50,7 @@
 
 | key | 名称 | 典型权限 |
 |-----|------|---------|
-| `user` | 普通用户 | 默认角色，无额外权限 |
+| `user` | 普通用户 | 默认角色，仅含全体用户默认权限（`problem.personal` 个人题库） |
 | `problem_setter` | 出题人 | `problem.create` / `problem.manage.self` / `problem.view.any` |
 | `contest_manager` | 比赛管理员 | `contest.create` / `contest.manage.self` |
 | `judge_admin` | 判题管理员 | 提交查看 / 重测 / 管理，以及评测监控与评测机管理 |
@@ -61,6 +61,11 @@
 权限可"作用域化"：`problem.manage.any` / `contest.manage.any` / `problem.view.any`
 支持 `(resource_type, resource_id)` 绑定，资源所有者可以把这些 key 授予
 协作者，协作者只能在该资源范围内行使权限。讨论区权限仅作为全局管理能力使用。
+
+默认权限（`DEFAULT_USER_PERMS`）：注册不会写 `user_roles`，所以「人人都有」的
+能力不走角色，而是在 `policy.loadEffectivePermissions` 里对任何登录 uid 直接注入。
+目前只有 `problem.personal`（个人题库）。deny 优先级最高，管理员对某人 deny 这个
+key 即可封禁其出题。
 
 用户组：
 - `group.manage` 可创建 / 重命名 / 删除用户组，设置组管理员和组权限
@@ -77,6 +82,7 @@ role_permissions / user_roles / user_permissions`。前端权限管理中心位�
 ### 题目系统
 - 创建、编辑、删除、公开 / 私有控制
 - 题库与题目详情使用内部 `pid` 作为唯一题号
+- 双题库：`problem.scope` 区分主题库（0）与个人题库（1），详见下方「个人题库」
 - 题面使用单一默认内容（标题、描述、标签）
 - 题面样例：独立维护多组样例输入 / 输出，题面页展示并支持复制
 - 难度分级（0–5）、最多 5 个标签（单标签 ≤ 10 字符）
@@ -96,6 +102,32 @@ role_permissions / user_roles / user_permissions`。前端权限管理中心位�
 - 统计信息：提交次数、AC 次数、分数分布图、最快通过榜
 - 提交统计榜：最快通过、最短代码、最低内存、最早通过（每个用户取 AC 最佳提交，展示前 100）
 - `/api/problem/*` 提供题集查询、题目分块详情、题面更新、协作者权限、题目文件增删改下载、评测信息更新与题型切换接口
+
+### 个人题库
+每个登录用户默认持有 `problem.personal`，无需管理员授予即可在 `/p/personal` 建题
+并完整管理（编辑题面、传数据、配评测流程、邀请协作者、删除）。个人题目就是
+`problem.scope=1` 的普通题目，与主题库共用同一张表、同一套数据目录和评测流程。
+
+隔离规则（`server/api/problem/scope.js` 是唯一出处）：
+- **可见性**：只有作者、被单题授权的协作者（scoped `problem.view.any`）、以及持有
+  全局 `problem.manage.any` 的管理员（审核需要）能看到。出题人角色自带的**全局**
+  `problem.view.any` 在个人题库上被有意忽略，否则所有出题人都能翻别人的草稿
+- **不能直接公开**：`isPublic` 对个人题目一律不生效，写入侧也钉死为 0，公开只能走审核
+- **不进公共列表**：主题库列表、题集查询、出题人下拉、首页最新题、协作者搜索都过滤 `scope=0`
+- **不计入公共统计**：做题数 / 提交数 / 难度分布 / 标签统计全部排除个人题目的提交
+- **不能进比赛**：`updateProblemList` 拒绝个人题目，避免绕过审核把题公开出去
+
+入库审核（`problemPromotion` 表，状态 `pending/approved/rejected/cancelled`）：
+- 作者在题目编辑页或 `/p/personal` 提交申请；提交前会挡掉「标题/描述还是默认值」
+  和「没有测试数据」的半成品，`pendingFlag` 上的 UNIQUE 保证每题至多一条待审
+- 审核人（`problem.promotion.review`，管理员角色自带）在 `/problem/promotions`
+  处理；驳回必须写理由，理由会随站内通知回给作者
+- **通过 = 原地转正**：`scope` 改回 0，pid、测试数据、题解和历史提交一个都不动；
+  审核人可勾选是否同时公开。作者会自动获得该题的单题 `problem.manage.any`，
+  这样即使他没有主题库的 `problem.manage.self` 也能继续维护自己的题（管理员可在
+  协作者面板撤销）
+- 注意：AC 统计按题目**当前** scope 计算，所以转正后作者自测的历史 AC 也会计入。
+  刷分路径本身被审核堵死了 —— 没转正的题一律不计分
 
 ### 比赛系统
 围绕三个核心设计重写，详见 [比赛系统架构](docs/contest-system.md)：
@@ -209,7 +241,7 @@ nywOJ/
 │   │   ├── content/            # 公告、Paste、讨论、通知、首页互动
 │   │   ├── contest/            # 比赛：policy / formats / standings / teams / hacks / clar / rating
 │   │   ├── judge/              # 提交、Worker、语言、sandbox、日志、缓存、Socket
-│   │   ├── problem/            # 题目 CRUD、测试点、judgeProfile、AI、上传
+│   │   ├── problem/            # 题目 CRUD、测试点、judgeProfile、AI、上传、个人题库
 │   │   └── system/             # 管理、迁移、维护任务
 │   ├── comparer/
 │   │   ├── comparer.cpp        # 文本比较器（whitespace-insensitive）

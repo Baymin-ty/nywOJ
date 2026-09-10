@@ -30,6 +30,8 @@ const problemCreateRedirect = () => import(/* webpackChunkName: "page-problem-cr
 const problemStat = () => import(/* webpackChunkName: "page-problem-stat" */ "@/components/problem/problemStat.vue");
 const problemSubmissionStatistics = () => import(/* webpackChunkName: "page-problem-statistics" */ "@/components/problem/problemSubmissionStatistics.vue");
 const caseManage = () => import(/* webpackChunkName: "page-problem-case" */ '@/components/problem/caseManage.vue')
+const personalProblemList = () => import(/* webpackChunkName: "page-problem-personal" */ '@/components/problem/personalProblemList.vue')
+const promotionReview = () => import(/* webpackChunkName: "page-problem-promotion" */ '@/components/problem/promotionReview.vue')
 
 const onlineIde = () => import(/* webpackChunkName: "page-ide" */ '@/components/ide/onlineIde.vue')
 
@@ -321,6 +323,30 @@ const router = createRouter({
         },
         path: '/p/:pid(\\d+)/statistics/:type?',
         redirect: to => `/problem/statistics/${to.params.pid}/${to.params.type || 'fastest'}`,
+    }, {
+        meta: {
+            title: '个人题库',
+            activeTitle: '/p/personal'
+        },
+        path: '/p/personal', component: personalProblemList,
+    }, {
+        meta: {
+            title: '个人题库',
+            activeTitle: '/p/personal'
+        },
+        path: '/problem/personal', redirect: '/p/personal',
+    }, {
+        meta: {
+            title: '入库申请',
+            activeTitle: '/p/personal'
+        },
+        path: '/problem/promotions', component: promotionReview,
+    }, {
+        meta: {
+            title: '入库申请',
+            activeTitle: '/p/personal'
+        },
+        path: '/p/promotions', redirect: '/problem/promotions',
     }, {
         meta: {
             title: '新建题目',

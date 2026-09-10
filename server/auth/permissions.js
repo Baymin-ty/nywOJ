@@ -13,6 +13,12 @@ const PERMISSIONS = {
   // Granted globally (e.g. problem_setter role), it covers every problem.
   'problem.view.any': { group: 'problem', name: '查看所有题目', description: '查看题目（含非公开）及其非比赛提交。可被全局或单题授予', scopable: true },
   'problem.solmanage': { group: 'problem', name: '管理题解绑定', description: '绑定/解绑自己可查看题目的题解，不包含编辑他人 paste' },
+  // 个人题库：每个登录用户默认持有（见 DEFAULT_USER_PERMS），无需管理员授予。
+  // 个人题目（problem.scope=1）只有作者和被邀请的协作者可见，作者对其拥有
+  // 完整管理权（等价于 manage.self，但不受 problem.manage.self 约束）。
+  // 想封禁某人出题，对其 deny 这个 key 即可（deny 优先级最高）。
+  'problem.personal': { group: 'problem', name: '个人题库', description: '创建并完全管理自己的个人题目（不进主题库，仅自己与受邀协作者可见）' },
+  'problem.promotion.review': { group: 'problem', name: '审核个人题目入库', description: '审批个人题目转入主题库的申请' },
 
   'contest.create': { group: 'contest', name: '创建比赛' },
   'contest.manage.any': { group: 'contest', name: '管理任意比赛', description: '编辑/管理选手/查看提交/重测提交 任意比赛', scopable: true },
@@ -56,6 +62,12 @@ const PERMISSIONS = {
   'audit.view': { group: 'system', name: '查看审计日志' },
 };
 
+// 所有登录用户默认持有的权限。不通过角色发放（注册不会自动写 user_roles），
+// 而是在 policy.loadEffectivePermissions 里对任何 uid 直接注入；deny 依然能覆盖。
+const DEFAULT_USER_PERMS = [
+  'problem.personal',
+];
+
 const PROBLEM_SETTER_PERMS = [
   'problem.create',
   'problem.manage.self',
@@ -89,6 +101,7 @@ const MODERATOR_PERMS = Array.from(new Set([
   // 题/赛升级到 manage.any（子角色只有 manage.self）
   'problem.manage.any',
   'problem.tag.manage',
+  'problem.promotion.review',
   'contest.manage.any',
   // 用户管理（不含 user.role.admin）
   'user.manage',
@@ -104,7 +117,7 @@ const MODERATOR_PERMS = Array.from(new Set([
 const SUPER_ADMIN_PERMS = Object.keys(PERMISSIONS);
 
 const BUILTIN_ROLES = {
-  user: { name: '普通用户', description: '默认角色，无额外权限', permissions: [] },
+  user: { name: '普通用户', description: '默认角色，仅含全体用户默认权限（个人题库）', permissions: DEFAULT_USER_PERMS },
   problem_setter: { name: '出题人', description: '可创建/编辑题目并管理数据', permissions: PROBLEM_SETTER_PERMS },
   contest_manager: { name: '比赛管理员', description: '可创建并管理比赛', permissions: CONTEST_MANAGER_PERMS },
   judge_admin: { name: '判题管理员', description: '可重测并查看所有提交', permissions: JUDGE_ADMIN_PERMS },
@@ -137,6 +150,7 @@ const RESOURCE_GRANTABLE = {
 
 module.exports = {
   PERMISSIONS,
+  DEFAULT_USER_PERMS,
   BUILTIN_ROLES,
   LEGACY_GID_ROLE,
   RESOURCE_TYPES,

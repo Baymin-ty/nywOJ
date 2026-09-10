@@ -319,22 +319,29 @@ const scopedResourceIds = (req, permissionKeys, resourceType) => {
   return [...ids];
 };
 
+// 个人题库（scope=1）是作者的私有草稿，搜索里只对「作者本人 + 单题协作者」可见。
+// 全局特权（problem.view.any / manage.any / user.role.admin）在这里只覆盖主题库，
+// 否则管理员一搜就是全站草稿。
 const buildProblemSearchVisibility = (req) => {
-  if (req.can('user.role.admin') || req.can('problem.view.any') || req.can('problem.manage.any')) {
-    return { sql: '1=1', params: [] };
-  }
-  const parts = ['isPublic=1'];
-  const params = [];
+  const mine = [];
+  const mineParams = [];
   if (req.session.uid) {
-    parts.push('publisher=?');
-    params.push(req.session.uid);
+    mine.push('publisher=?');
+    mineParams.push(req.session.uid);
   }
   const scopedPids = scopedResourceIds(req, ['problem.manage.any', 'problem.view.any'], 'problem');
   if (scopedPids.length) {
-    parts.push(`pid IN (${scopedPids.map(() => '?').join(',')})`);
-    params.push(...scopedPids);
+    mine.push(`pid IN (${scopedPids.map(() => '?').join(',')})`);
+    mineParams.push(...scopedPids);
   }
-  return { sql: `(${parts.join(' OR ')})`, params };
+
+  if (req.can('user.role.admin') || req.can('problem.view.any') || req.can('problem.manage.any')) {
+    if (!mine.length) return { sql: 'scope=0', params: [] };
+    return { sql: `(scope=0 OR (scope=1 AND (${mine.join(' OR ')})))`, params: mineParams };
+  }
+  // 无特权：公开的主库题 + 自己的题（含个人题目）+ 被授权协作的题。
+  const parts = ['(scope=0 AND isPublic=1)', ...mine];
+  return { sql: `(${parts.join(' OR ')})`, params: mineParams };
 };
 
 const buildContestSearchVisibility = (req) => {

@@ -322,6 +322,44 @@ const run = async () => {
     assert('createProblem returns pid', res.body && Number(res.body.pid || res.body.id) > 0, JSON.stringify(res.body));
     if (res.body && Number(res.body.pid || res.body.id) > 0) state.pids.push(Number(res.body.pid || res.body.id));
 
+    // ---- 个人题库（problem.scope=PERSONAL）----
+    res = await post(null, '/api/problem/createPersonalProblem', {});
+    expectStatus('anonymous cannot create a personal problem', res, 404);
+
+    res = await post(users.normal, '/api/problem/createPersonalProblem', {});
+    expectStatus('normal user can create a personal problem without any role', res, 200);
+    const personalPid = Number(res.body && res.body.pid);
+    assert('createPersonalProblem returns pid', personalPid > 0, JSON.stringify(res.body));
+    if (personalPid > 0) state.pids.push(personalPid);
+
+    res = await post(users.normal, '/api/problem/getProblemAuth', { pid: personalPid });
+    assert('author fully manages their personal problem',
+      res.body && res.body.data && res.body.data.manage === true && res.body.data.personal === true,
+      JSON.stringify(res.body));
+
+    res = await post(users.problemSetter, '/api/problem/getProblemInfo', { pid: personalPid });
+    expectStatus('global problem.view.any does not reach into a personal library', res, 202);
+
+    res = await post(users.moderator, '/api/problem/getProblemAuth', { pid: personalPid });
+    assert('moderator can view a personal problem for review',
+      res.body && res.body.data && res.body.data.view === true,
+      JSON.stringify(res.body));
+
+    res = await post(users.normal, '/api/problem/setProblemPublic', { pid: personalPid, isPublic: true });
+    assert('personal problem cannot be published directly',
+      res.body && res.body.error === 'PERSONAL_PROBLEM', JSON.stringify(res.body));
+
+    res = await post(users.normal, '/api/problem/listPromotions', {});
+    expectStatus('normal user can list their own promotion requests', res, 200);
+    assert('normal user has no review rights', res.body && res.body.canReview === false, JSON.stringify(res.body));
+
+    res = await post(users.moderator, '/api/problem/listPromotions', {});
+    expectStatus('moderator can list promotion requests', res, 200);
+    assert('moderator has review rights', res.body && res.body.canReview === true, JSON.stringify(res.body));
+
+    res = await post(users.normal, '/api/problem/reviewPromotion', { promotionId: 1, action: 'approve' });
+    expectStatus('normal user cannot review promotions', res, 403);
+
     res = await post(users.normal, '/api/auth/grantUserPermission', {
       uid: users.viewer.uid,
       permissionKey: 'problem.view.any',

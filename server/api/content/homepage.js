@@ -8,6 +8,7 @@ const { cstatus } = require('../../db/format');
 const { contestStatus } = require('../contest/policy');
 const { normalizeFormat, formatLabel } = require('../contest/formats');
 const { ensureContestRatingStorageSchema, latestRatingJoin, effectiveRatingExpr } = require('../contest/ratingStorage');
+const { MAIN_SCOPE_SUBMISSION_FILTER } = require('../problem/scope');
 
 const DEFAULT_LOCALE = 'zh-CN';
 const DEFAULT_HITOKOTO_API = 'https://v1.hitokoto.cn/?c=a';
@@ -193,8 +194,9 @@ const topUsers = async () => {
   await ensureUserSummarySchema();
   const sortByRating = preferenceBoolean('misc', 'sortUserByRating', false);
   const limit = preferenceNumber('pagination', 'homepageUserList', 10);
-  const acceptedExpr = '(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=u.uid AND s.judgeResult=4)';
-  const submissionExpr = '(SELECT COUNT(*) FROM submission s2 WHERE s2.uid=u.uid)';
+  // 个人题库（problem.scope=1）的提交不进公共统计 —— 见 api/problem/scope.js。
+  const acceptedExpr = `(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=u.uid AND s.judgeResult=4${MAIN_SCOPE_SUBMISSION_FILTER})`;
+  const submissionExpr = '(SELECT COUNT(*) FROM submission s2 WHERE s2.uid=u.uid AND EXISTS (SELECT 1 FROM problem sp WHERE sp.pid = s2.pid AND sp.scope = 0))';
   const ratingExpr = effectiveRatingExpr('u');
   const orderExpr = sortByRating
     ? `${ratingExpr} DESC,${acceptedExpr} DESC,u.uid ASC`
@@ -233,7 +235,7 @@ const latestUpdatedProblems = async () => {
     `SELECT p.pid,p.title,p.time,p.isPublic,p.publisher,p.submitCnt,p.acCnt,
             u.name AS publisherName
        FROM problem p LEFT JOIN userInfo u ON u.uid=p.publisher
-      WHERE p.isPublic=1
+      WHERE p.isPublic=1 AND p.scope=0
       ORDER BY p.time DESC,p.pid DESC
       LIMIT ?`,
     [limit]

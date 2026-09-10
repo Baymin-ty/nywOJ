@@ -5,6 +5,7 @@ const config = require('../../config.json');
 const { eventList, ip2loc, recordEvent } = require('../../static');
 const policy = require('../../auth/policy');
 const { ensureContestRatingStorageSchema, latestRatingJoin, effectiveRatingExpr } = require('../contest/ratingStorage');
+const { MAIN_SCOPE_SUBMISSION_FILTER } = require('../problem/scope');
 
 const NAME_REGEX = /^[A-Za-z0-9\-_.#$]{3,24}$/;
 const EMAIL_REGEX = /^\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/;
@@ -103,11 +104,12 @@ const positiveCount = (value, fallback) => {
 
 const escapeLike = (value) => String(value).replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
+// 个人题库（problem.scope=1）的提交不进公共统计 —— 见 api/problem/scope.js。
 const acceptedCountExpr = (uidSql = 'u.uid') =>
-  `(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=${uidSql} AND s.judgeResult=4)`;
+  `(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=${uidSql} AND s.judgeResult=4${MAIN_SCOPE_SUBMISSION_FILTER})`;
 
 const submissionCountExpr = (uidSql = 'u.uid') =>
-  `(SELECT COUNT(*) FROM submission s WHERE s.uid=${uidSql})`;
+  `(SELECT COUNT(*) FROM submission s WHERE s.uid=${uidSql}${MAIN_SCOPE_SUBMISSION_FILTER})`;
 
 const compatRatingSelect = (alias = 'u', latestAlias = 'latestRating') =>
   `${effectiveRatingExpr(alias, latestAlias)} AS effectiveRating,` +

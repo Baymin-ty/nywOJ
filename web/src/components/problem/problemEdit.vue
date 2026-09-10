@@ -7,8 +7,9 @@
             <p class="title">
               <span style="vertical-align: -3px;">#{{ problemInfo.pid }}、</span>
               <el-input size="large" v-model="problemInfo.title" style="width: 200px;" />
-              <el-switch v-model="problemInfo.isPublic" style="margin-left: 10px;" size="large" active-text="公开"
-                inactive-text="隐藏" :disabled="!auth.manage" @change="setProblemPublic" />
+              <el-switch v-if="!auth.personal" v-model="problemInfo.isPublic" style="margin-left: 10px;" size="large"
+                active-text="公开" inactive-text="隐藏" :disabled="!auth.manage" @change="setProblemPublic" />
+              <el-tag v-else class="personal-tag" type="warning" effect="dark" size="large">个人题库</el-tag>
             </p>
           </div>
         </template>
@@ -107,8 +108,35 @@
             </el-icon>
             删除题目
           </el-button>
+          <el-button v-if="auth.personal && promotion.isAuthor" type="success"
+            :disabled="!promotion.canSubmit && !isPendingPromotion" :plain="isPendingPromotion"
+            @click="isPendingPromotion ? cancelPromotion() : (applyVisible = true)">
+            <el-icon class="el-icon--left">
+              <Promotion />
+            </el-icon>
+            {{ isPendingPromotion ? '撤回入库申请' : '申请转入主题库' }}
+          </el-button>
         </div>
       </el-card>
+    </el-col>
+    <el-col :span="24" v-if="auth.personal">
+      <el-alert class="personal-alert" type="warning" :closable="false" show-icon
+        :title="personalAlertTitle">
+        <template #default>
+          <div v-if="promotion.pending">
+            申请已提交，等待题目管理员审核。审核通过后题目会原地转入主题库，题号和数据都不变。
+          </div>
+          <div v-else-if="lastRejected">
+            上次申请被驳回：{{ lastRejected.reviewNote }}
+          </div>
+          <div v-else-if="promotion.blockers && promotion.blockers.length">
+            还差这些才能申请入库：{{ promotion.blockers.join('；') }}
+          </div>
+          <div v-else>
+            这道题只有你和受邀协作者可见，也不计入公共统计。准备好后可以申请转入主题库。
+          </div>
+        </template>
+      </el-alert>
     </el-col>
     <el-col :span="24" v-if="auth.manage && problemInfo.pid">
       <CollaboratorPanel
@@ -118,6 +146,23 @@
         :can-edit="isOwner"
       />
     </el-col>
+
+    <el-dialog v-model="applyVisible" title="申请转入主题库" width="520px">
+      <el-alert v-if="promotion.blockers && promotion.blockers.length" class="apply-blockers" type="warning"
+        :closable="false" show-icon title="题目还没准备好">
+        <ul class="blocker-list">
+          <li v-for="b in promotion.blockers" :key="b">{{ b }}</li>
+        </ul>
+      </el-alert>
+      <el-input v-model="applyNote" type="textarea" :rows="4" maxlength="1000" show-word-limit
+        placeholder="给审核人的说明（可选）：题目来源、出题思路、需要注意的地方……" />
+      <template #footer>
+        <el-button @click="applyVisible = false">取消</el-button>
+        <el-button type="primary" :loading="applying" :disabled="!promotion.canSubmit" @click="submitPromotion">
+          提交申请
+        </el-button>
+      </template>
+    </el-dialog>
   </el-row>
 </template>
 
@@ -146,6 +191,19 @@ export default {
     problemPath() {
       return `/problem/${this.problemInfo.pid}`;
     },
+    isPendingPromotion() {
+      return !!this.promotion.pending;
+    },
+    lastRejected() {
+      const history = this.promotion.history || [];
+      const last = history[0];
+      return last && last.status === 'rejected' && last.reviewNote ? last : null;
+    },
+    personalAlertTitle() {
+      if (this.promotion.pending) return '入库申请审核中';
+      if (this.lastRejected) return '上次入库申请被驳回';
+      return '这是一道个人题库的题目';
+    },
   },
   data() {
     return {
@@ -154,6 +212,10 @@ export default {
       avalangList: [],
       inputVisible: false,
       auth: {},
+      promotion: {},
+      applyVisible: false,
+      applyNote: '',
+      applying: false,
       levels: [
         {
           value: 0,
@@ -296,6 +358,50 @@ export default {
     getTagColor(tag) {
       return this.tagColorList[this.hash(tag) % this.tagColorList.length];
     },
+    // 个人题目才需要拉申请状态：blockers / pending / 上次驳回理由都从这里来。
+    loadPromotion() {
+      if (!this.auth.personal) {
+        this.promotion = {};
+        return;
+      }
+      axios.post('/api/problem/getPromotionStatus', { pid: this.pid }).then(res => {
+        this.promotion = (res.data && !res.data.message) ? res.data : {};
+      }).catch(() => {
+        this.promotion = {};
+      });
+    },
+    submitPromotion() {
+      this.applying = true;
+      axios.post('/api/problem/submitPromotion', {
+        pid: this.problemInfo.pid,
+        note: this.applyNote,
+      }).then(res => {
+        if (res.data && res.data.promotionId) {
+          this.$message.success('申请已提交，等待题目管理员审核');
+          this.applyVisible = false;
+          this.applyNote = '';
+          this.loadPromotion();
+          return;
+        }
+        this.$message.error(this.apiMessage(res, '提交失败'));
+      }).catch(err => {
+        this.$message.error('提交失败：' + err.message);
+      }).finally(() => {
+        this.applying = false;
+      });
+    },
+    cancelPromotion() {
+      this.$confirm('确认撤回这道题的入库申请？', '提示', { type: 'warning' }).then(() => {
+        axios.post('/api/problem/cancelPromotion', { pid: this.problemInfo.pid }).then(res => {
+          if (res.data && res.data.promotionId) {
+            this.$message.success('已撤回');
+            this.loadPromotion();
+            return;
+          }
+          this.$message.error(this.apiMessage(res, '撤回失败'));
+        });
+      }).catch(() => {});
+    },
   },
   mounted() {
     // Authorization: manage permission is required to be on this page at all.
@@ -309,7 +415,9 @@ export default {
       if (!this.auth.manage) {
         this.$message.warning('你没有该题目的管理权限');
         this.$router.push(`/problem/${this.pid}`);
+        return;
       }
+      this.loadPromotion();
     });
     this.all();
   }
@@ -320,6 +428,24 @@ export default {
 .box-card {
   margin: 10px;
   text-align: left;
+}
+
+.personal-tag {
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
+.personal-alert {
+  margin: 0 10px 10px;
+}
+
+.apply-blockers {
+  margin-bottom: 12px;
+}
+
+.blocker-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
 }
 
 .problem-edit-page {

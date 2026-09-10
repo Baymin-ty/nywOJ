@@ -15,6 +15,7 @@ const problemApi = require('./core');
 const judgeProfileApi = require('./judgeProfile');
 const { ensureContestRatingStorageSchema, latestRatingJoin, effectiveRatingExpr } = require('../contest/ratingStorage');
 const { ensureLanguageIds, defaultLangMask } = require('../judge/languages');
+const { MAIN_SCOPE_SUBMISSION_FILTER } = require('./scope');
 
 const DEFAULT_LOCALE = 'zh-CN';
 const MAX_QUERY_TAKE = 100;
@@ -159,8 +160,8 @@ const userMeta = async (req, uid) => {
   await ensureUserMetaColumns();
   const row = await db.one(
     `SELECT u.uid,u.name,u.email,u.publicEmail,u.qq,u.avatarInfo,u.nickname,u.bio,${effectiveRatingExpr('u')} AS rating,u.reg_time,
-            (SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=u.uid AND s.judgeResult=4) AS acceptedProblemCount,
-            (SELECT COUNT(*) FROM submission s2 WHERE s2.uid=u.uid) AS submissionCount
+            (SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=u.uid AND s.judgeResult=4${MAIN_SCOPE_SUBMISSION_FILTER}) AS acceptedProblemCount,
+            (SELECT COUNT(*) FROM submission s2 WHERE s2.uid=u.uid AND EXISTS (SELECT 1 FROM problem sp WHERE sp.pid = s2.pid AND sp.scope = 0)) AS submissionCount
        FROM userInfo u ${latestRatingJoin('u')} WHERE u.uid=?`,
     [uid]
   );
@@ -456,7 +457,8 @@ const tagFilterCondition = (names) => {
 
 const buildProblemSetWhere = async (req) => {
   const body = req.body || {};
-  const where = [];
+  // 公共题库接口只服务主题库；个人题库走 api/problem/personal.js 的独立列表。
+  const where = ['p.scope=0'];
   const params = [];
   const uid = uidOf(req);
   const hasPrivilege = !!(req.can && req.can('problem.manage.any'));

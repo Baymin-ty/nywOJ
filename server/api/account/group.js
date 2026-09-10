@@ -5,6 +5,7 @@ const { PERMISSIONS, RESOURCE_TYPES } = require('../../auth/permissions');
 const { ensureGroupSchema } = require('../../groupSchema');
 const { recordEvent } = require('../../static');
 const { ensureContestRatingStorageSchema, latestRatingJoin, effectiveRatingExpr } = require('../contest/ratingStorage');
+const { MAIN_SCOPE_SUBMISSION_FILTER } = require('../problem/scope');
 
 const GROUP_NAME_MAX = 48;
 const GROUP_NAME_REGEX = /^[a-zA-Z0-9 :@~\-_.#$/]{1,48}$/;
@@ -60,11 +61,12 @@ const userAvatarOf = (row) => {
   return { type: 'qq', key: row && row.qq ? String(row.qq) : '' };
 };
 
+// 个人题库（problem.scope=1）的提交不进公共统计 —— 见 api/problem/scope.js。
 const acceptedCountExpr = (uidSql = 'u.uid') =>
-  `(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=${uidSql} AND s.judgeResult=4)`;
+  `(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=${uidSql} AND s.judgeResult=4${MAIN_SCOPE_SUBMISSION_FILTER})`;
 
 const submissionCountExpr = (uidSql = 'u.uid') =>
-  `(SELECT COUNT(*) FROM submission s WHERE s.uid=${uidSql})`;
+  `(SELECT COUNT(*) FROM submission s WHERE s.uid=${uidSql}${MAIN_SCOPE_SUBMISSION_FILTER})`;
 
 const groupUserMetaSelect = () =>
   `u.uid,u.name,u.email,u.publicEmail,u.qq,u.avatarInfo,u.nickname,u.bio,u.reg_time,` +

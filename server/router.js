@@ -203,6 +203,16 @@ router.get('/api/problem/downloadAsset', judgeProfile.downloadAsset);
 router.post('/api/problem/deleteAsset', judgeProfile.deleteAsset);
 
 
+// 个人题库 + 入库审核（api/problem/personal.js）
+const personalProblem = require('./api/problem/personal');
+router.post('/api/problem/createPersonalProblem', personalProblem.createPersonalProblem);
+router.post('/api/problem/getPersonalProblemList', personalProblem.getPersonalProblemList);
+router.post('/api/problem/submitPromotion', personalProblem.submitPromotion);
+router.post('/api/problem/cancelPromotion', personalProblem.cancelPromotion);
+router.post('/api/problem/getPromotionStatus', personalProblem.getPromotionStatus);
+router.post('/api/problem/listPromotions', personalProblem.listPromotions);
+router.post('/api/problem/reviewPromotion', personalProblem.reviewPromotion);
+
 const fileUpload = require('./api/problem/upload');
 router.post('/api/problem/uploadData', fileUpload.caseUpload.single('file'), fileUpload.handleCaseUpload);
 router.post('/api/problem/signedUploadData', fileUpload.verifySignedCaseUpload, fileUpload.caseUpload.single('file'), fileUpload.handleCaseUpload);

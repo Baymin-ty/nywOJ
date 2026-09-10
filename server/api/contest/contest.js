@@ -400,6 +400,8 @@ exports.updateProblemList = [
     for (const p of unilist) {
       const auth = await problemAuth(req, p.pid);
       if (!auth.view) return fail(res, `无权限查看题目#${p.pid}`);
+      // 个人题库的题是作者私有草稿，塞进比赛等于绕过入库审核把它公开出去。
+      if (auth.personal) return fail(res, `题目#${p.pid} 属于个人题库，需先通过入库审核才能用于比赛`);
     }
 
     await db.tx(async (tx) => {

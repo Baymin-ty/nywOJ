@@ -6,7 +6,10 @@
           <div class="card-header" style="height: 35px;">
             <p class="title">
               #{{ problemNumber }}、{{ problemInfo.title }}
-              <el-icon id="hidden" v-if="!problemInfo.isPublic">
+              <el-tag v-if="problemInfo.personal" class="personal-tag" type="warning" effect="dark" size="small">
+                个人题库
+              </el-tag>
+              <el-icon id="hidden" v-else-if="!problemInfo.isPublic">
                 <Hide />
               </el-icon>
             </p>
@@ -661,6 +664,11 @@ export default {
 </script>
 
 <style scoped>
+.personal-tag {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
 .box-card {
   margin: 10px;
   text-align: left;

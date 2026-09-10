@@ -11,7 +11,7 @@ process.chdir(path.join(__dirname, '..'));
 const db = require('../db');
 const policy = require('./policy');
 const { syncPermissionCatalog } = require('./sync');
-const { PERMISSIONS, BUILTIN_ROLES, RESOURCE_GRANTABLE } = require('./permissions');
+const { PERMISSIONS, BUILTIN_ROLES, RESOURCE_GRANTABLE, DEFAULT_USER_PERMS } = require('./permissions');
 const { ensureGroupSchema } = require('../groupSchema');
 
 const auth = require('../api/account/roles');
@@ -197,18 +197,36 @@ const cleanupSandbox = async () => {
       superUid = await mkUser(['super_admin']);
     });
 
-    await test('normal user has zero global permissions', async () => {
+    // 无角色用户拿到的正好是 DEFAULT_USER_PERMS（个人题库），再无其他。
+    await test('normal user only holds the default permission set', async () => {
       policy.invalidate();
       const p = await policy.loadEffectivePermissions(normalUid);
-      assertEq(p.global.size, 0, 'global set is empty');
+      assertSetEq([...p.global], DEFAULT_USER_PERMS, 'global set equals defaults');
+      assert(p.global.has('problem.personal'), '个人题库默认开放给每个登录用户');
+      assert(!p.global.has('problem.create'), '默认权限不含主题库出题权');
       assertEq(p.denies.size, 0, 'denies set is empty');
       assertEq(p.scoped.size, 0, 'scoped map is empty');
+    });
+
+    await test('default permissions can be revoked with a deny', async () => {
+      const perm = await db.one("SELECT id FROM permissions WHERE `key`='problem.personal'");
+      await db.query(
+        'INSERT INTO user_permissions (uid, permission_id, effect) VALUES (?,?,?)',
+        [normalUid, perm.id, 'deny']
+      );
+      policy.invalidate();
+      const p = await policy.loadEffectivePermissions(normalUid);
+      assert(!policy.can(p, 'problem.personal'), 'deny 覆盖默认权限');
+      await db.query('DELETE FROM user_permissions WHERE uid=? AND permission_id=?', [normalUid, perm.id]);
+      policy.invalidate();
     });
 
     await test('moderator user inherits the moderator permission set', async () => {
       policy.invalidate();
       const p = await policy.loadEffectivePermissions(modUid);
-      assertSetEq([...p.global], BUILTIN_ROLES.moderator.permissions, 'moderator effective.global');
+      // 角色权限 ∪ 全体默认权限
+      const want = [...new Set([...BUILTIN_ROLES.moderator.permissions, ...DEFAULT_USER_PERMS])];
+      assertSetEq([...p.global], want, 'moderator effective.global');
     });
 
     await test('super_admin user inherits every permission', async () => {

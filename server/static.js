@@ -123,6 +123,12 @@ exports.eventList = [
   'security.loginBackoff',
   'problem.export',
   'problem.import',
+  // 个人题库（追加只能在末尾：eventList 的下标就是 userAudit.event 存的 ID）
+  'problem.personal.create',
+  'problem.promotion.submit',
+  'problem.promotion.cancel',
+  'problem.promotion.approve',
+  'problem.promotion.reject',
 ];
 
 exports.eventExp = [
@@ -191,6 +197,11 @@ exports.eventExp = [
   '安全 - 登录失败退避',
   '导出完整题目包',
   '导入完整题目包',
+  '创建个人题目',
+  '提交个人题目入库申请',
+  '撤回个人题目入库申请',
+  '通过个人题目入库申请',
+  '驳回个人题目入库申请',
 ]
 
 

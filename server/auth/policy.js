@@ -1,5 +1,5 @@
 const db = require('../db');
-const { PERMISSIONS, RESOURCE_TYPES } = require('./permissions');
+const { PERMISSIONS, RESOURCE_TYPES, DEFAULT_USER_PERMS } = require('./permissions');
 const { ensureGroupSchema } = require('../groupSchema');
 
 // Process-wide cache: uid -> { perms, expiresAt }.
@@ -27,6 +27,11 @@ const loadEffectivePermissions = async (uid) => {
   if (perms.isRoot) {
     for (const key of Object.keys(PERMISSIONS)) perms.global.add(key);
   }
+
+  // Baseline every logged-in user gets without any role row. Registration does
+  // not write user_roles, so a role-based default would reach nobody. Denies are
+  // applied later in can(), so an admin can still revoke these per user.
+  for (const key of DEFAULT_USER_PERMS) perms.global.add(key);
 
   // Permissions inherited from roles (always allow; deny is only expressible at user level).
   const rolePerms = await db.query(
@@ -133,6 +138,18 @@ const can = (perms, key, scope) => {
   return false;
 };
 
+// Scoped-only check: ignores a GLOBAL grant of the same key and asks solely
+// whether this exact resource was granted. Used where a global grant must not
+// leak — e.g. a personal-library problem is readable by its invited
+// collaborators (scoped problem.view.any) but NOT by everyone holding the
+// global problem.view.any that the problem_setter role carries.
+const canScoped = (perms, key, scope) => {
+  if (!perms || !scope || !scope.type || scope.id == null) return false;
+  if (perms.denies.has(key)) return false;
+  const bucket = perms.scoped.get(key);
+  return !!(bucket && bucket.has(`${scope.type}:${scope.id}`));
+};
+
 // Convenience: flatten effective permission keys into an array (global only).
 // Used by getUserInfo to feed the frontend `$can` helper.
 const listGlobalKeys = (perms) => {
@@ -146,5 +163,6 @@ module.exports = {
   invalidate,
   invalidateGroup,
   can,
+  canScoped,
   listGlobalKeys,
 };

@@ -14,10 +14,11 @@ runner 按清单顺序 fork 执行每个脚本，任一非零退出即整体失�
 
 | 脚本 | 覆盖 |
 |------|------|
-| `auth/test.js` | RBAC 权限 / 角色 / 组 / 题解绑定 / 比赛授权（208 断言） |
+| `auth/test.js` | RBAC 权限 / 角色 / 组 / 默认权限 / 题解绑定 / 比赛授权（211 断言） |
 | `auth/test_admin.js` | 管理员操作 / 审计 / 用户改名封禁（115 断言） |
-| `auth/http_access_smoke.js` | HTTP 路由鉴权冒烟（真实 server 子进程，36 断言） |
+| `auth/http_access_smoke.js` | HTTP 路由鉴权冒烟（真实 server 子进程，48 断言） |
 | `test/logic/contest_standings.test.js` | 榜单事件回放引擎五赛制计分 / 封榜掩码 / 组队聚合（23 断言） |
+| `test/logic/personal_problem.test.js` | 个人题库可见性隔离 / 入库申请门槛 / 审核转正 / 统计隔离（39 断言） |
 
 ## e2e 层脚本
 

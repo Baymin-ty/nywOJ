@@ -8,6 +8,7 @@ const { listGlobalKeys } = require('../../auth/policy');
 const { sendVerificationCode } = require('../../services/mail');
 const { judgeRes } = require('../../db/format');
 const { ensureContestRatingStorageSchema, latestRatingJoin, effectiveRatingExpr } = require('../contest/ratingStorage');
+const { MAIN_SCOPE_SUBMISSION_FILTER } = require('../problem/scope');
 
 const NAME_REGEX = /^[A-Za-z0-9\-_.#$]{3,24}$/;
 const USERNAME_RULE_MESSAGE = '用户名长度应在3~24之间，可包含字母、数字和 -_.#$';
@@ -107,7 +108,7 @@ const ensureUserRatingHistorySchema = () => {
 };
 
 const acceptedProblemCountExpr = (uidSql = 'u.uid') =>
-  `(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=${uidSql} AND s.judgeResult=4)`;
+  `(SELECT COUNT(DISTINCT s.pid) FROM submission s WHERE s.uid=${uidSql} AND s.judgeResult=4${MAIN_SCOPE_SUBMISSION_FILTER})`;
 
 const publicRatingSelect = (alias = 'u', latestAlias = 'latestRating') =>
   `${effectiveRatingExpr(alias, latestAlias)} AS rating,` +
@@ -615,7 +616,7 @@ exports.getUserPublicInfo = handler(async (req, res) => {
     db.query(
       `SELECT p.level, COUNT(DISTINCT p.pid) AS solved
          FROM submission s INNER JOIN problem p ON p.pid=s.pid
-        WHERE s.uid=? AND s.judgeResult=4
+        WHERE s.uid=? AND s.judgeResult=4 AND p.scope=0
         GROUP BY p.level ORDER BY p.level`,
       [uid]
     ),
@@ -626,7 +627,7 @@ exports.getUserPublicInfo = handler(async (req, res) => {
          FROM submission s
          INNER JOIN problem p ON p.pid=s.pid
          JOIN JSON_TABLE(p.tags, '$[*]' COLUMNS (value JSON PATH '$')) AS jt
-        WHERE s.uid=? AND JSON_VALID(p.tags)
+        WHERE s.uid=? AND JSON_VALID(p.tags) AND p.scope=0
         GROUP BY JSON_UNQUOTE(jt.value)
         ORDER BY tried DESC, solved DESC
         LIMIT 12`,

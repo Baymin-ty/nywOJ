@@ -5,10 +5,12 @@ const db = require('../../db');
 const { handler, fail, ok, paginate, buildWhere } = require('../../db/util');
 const config = require('../../config.json');
 const { requirePermission } = require('../../auth/middleware');
+const { canScoped } = require('../../auth/policy');
 const { getFile, setFile } = require('../../file');
 const storage = require('../../storage');
 const { briefFormat, Format, bFormat, recordEvent, kbFormat } = require('../../static');
 const { judgeRes, ptype } = require('../../db/format');
+const { PROBLEM_SCOPE, isPersonalScope } = require('./scope');
 const {
   DATA_CONFIG_FILE,
   PROFILE_CONFIG_FILE,
@@ -21,26 +23,41 @@ const {
 } = require('./archive');
 
 // ---- shared helpers ----
-// view           = public OR owner OR problem.view.any (global or scoped to this pid) OR canManage
-// manage         = (owner AND problem.manage.self) OR problem.manage.any (scoped or global)
-// solutionManage = manage OR (view AND problem.solmanage)
+// 主题库题目（scope=MAIN，历史行为）：
+//   view           = public OR owner OR problem.view.any (global or scoped to this pid) OR canManage
+//   manage         = (owner AND problem.manage.self) OR problem.manage.any (scoped or global)
+//   solutionManage = manage OR (view AND problem.solmanage)
 //   problem.manage.self lets a user edit their own problems; without it, even
 //   the original creator can no longer manage the problem after creation.
 //   problem.view.any can now be granted scoped to a single pid as a
 //   "view-only collaborator" perm — see RESOURCE_GRANTABLE.problem.
 //   problem.solmanage is deliberately separate: it only manages problemSolution
 //   bindings and does not grant paste.edit.any or any problem editing rights.
+//
+// 个人题库题目（scope=PERSONAL）收紧两处：
+//   manage 走 problem.personal（人人默认持有）而不是 problem.manage.self，
+//     所以普通用户对自己的个人题目有完整管理权，且不因此获得主题库出题权。
+//   view 只认「作者 / 单题授权的协作者 / 能 manage 的人」——全局 problem.view.any
+//     （出题人角色自带）在这里被有意忽略，否则所有出题人都能翻别人的草稿。
+//     持有全局 problem.manage.any 的管理员仍可查看，审核入库需要。
+//   isPublic 对个人题目一律不生效（写入侧也强制为 0，双保险）。
 const problemAuth = async (req, pid) => {
-  const row = await db.one('SELECT isPublic,publisher FROM problem WHERE pid=?', [pid]);
-  if (!row) return { view: false, manage: false, solutionManage: false };
+  const row = await db.one('SELECT isPublic,publisher,scope FROM problem WHERE pid=?', [pid]);
+  if (!row) return { view: false, manage: false, solutionManage: false, personal: false };
   const scope = { type: 'problem', id: Number(pid) };
   const isOwner = row.publisher === req.session.uid;
-  const canManage = (isOwner && req.can('problem.manage.self')) || req.can('problem.manage.any', scope);
-  const canView = !!row.isPublic || isOwner || req.can('problem.view.any', scope) || canManage;
+  const personal = isPersonalScope(row.scope);
+  const canManage = personal
+    ? (isOwner && req.can('problem.personal')) || req.can('problem.manage.any', scope)
+    : (isOwner && req.can('problem.manage.self')) || req.can('problem.manage.any', scope);
+  const canView = personal
+    ? isOwner || canManage || canScoped(req.perms, 'problem.view.any', scope)
+    : !!row.isPublic || isOwner || req.can('problem.view.any', scope) || canManage;
   return {
     view: canView,
     manage: canManage,
     solutionManage: canManage || (canView && req.can('problem.solmanage')),
+    personal,
   };
 };
 exports.problemAuth = problemAuth;
@@ -94,6 +111,11 @@ const hasGlobalProblemManage = (req) => !!(req.can && req.can('problem.manage.an
 const canDeleteProblemByPolicy = (req, row) => {
   if (!row || !req.session || !req.session.uid) return false;
   if (hasGlobalProblemManage(req)) return true;
+  // 个人题库是作者自己的东西：站点那两个「允许作者删题 / 允许改公开题」偏好
+  // 是针对主题库的治理开关，不该拦住用户清理自己的草稿。
+  if (isPersonalScope(row.scope)) {
+    return Number(row.publisher) === Number(req.session.uid) && !!(req.can && req.can('problem.personal'));
+  }
   return Number(row.publisher) === Number(req.session.uid) &&
     preferenceSecurityFlag('allowOwnerDeleteProblem', true) &&
     (!row.isPublic || preferenceSecurityFlag('allowNonPrivilegedUserEditPublicProblem', true));
@@ -504,29 +526,39 @@ const updateProblemStat = async (pid) => {
 exports.updateProblemStat = updateProblemStat;
 
 // ---- handlers ----
+// 建题的公共写入路径。主题库（problem.create）和个人题库（problem.personal）
+// 共用同一套默认值，只有 scope 不同 —— 这样个人题目转正后跟原生主库题完全同构。
+// 返回新 pid，插入失败返回 null。
+const insertProblemRow = async (uid, scope = PROBLEM_SCOPE.MAIN) => {
+  await ensureProblemSampleSchema();
+  // New problems always carry the default traditional profile. Lazy require
+  // avoids the circular import.
+  const { profileForType } = require('./judgeProfile');
+  // 允许语言默认给全（掩码按本部署的 languages.id 现算，别写死常量）；
+  // 评测流程编不了的语言会被 judgeLang 自动收窄，不会放出去乱提交。
+  const { ensureLanguageIds, defaultLangMask } = require('../judge/languages');
+  await ensureLanguageIds(db).catch(() => {});
+  const r = await db.query(
+    'INSERT INTO problem(title,description,publisher,time,tags,type,lang,judgeProfile,scope) VALUES (?,?,?,?,?,0,?,?,?)',
+    ['请输入题目标题', '请输入题目描述', uid, new Date(), JSON.stringify(['请修改题目标签']),
+      defaultLangMask(), JSON.stringify(profileForType(0)), scope]
+  );
+  if (!r.affectedRows) return null;
+  await db.query('INSERT INTO problemSample(pid,samples,updateTime) VALUES (?,?,?)', [
+    r.insertId,
+    JSON.stringify([]),
+    new Date(),
+  ]);
+  return r.insertId;
+};
+exports.insertProblemRow = insertProblemRow;
+
 exports.createProblem = [
   requirePermission('problem.create'),
   handler(async (req, res) => {
-    await ensureProblemSampleSchema();
-    // New problems always carry the default traditional profile. Lazy require
-    // avoids the circular import.
-    const { profileForType } = require('./judgeProfile');
-    // 允许语言默认给全（掩码按本部署的 languages.id 现算，别写死常量）；
-    // 评测流程编不了的语言会被 judgeLang 自动收窄，不会放出去乱提交。
-    const { ensureLanguageIds, defaultLangMask } = require('../judge/languages');
-    await ensureLanguageIds(db).catch(() => {});
-    const r = await db.query(
-      'INSERT INTO problem(title,description,publisher,time,tags,type,lang,judgeProfile) VALUES (?,?,?,?,?,0,?,?)',
-      ['请输入题目标题', '请输入题目描述', req.session.uid, new Date(), JSON.stringify(['请修改题目标签']),
-        defaultLangMask(), JSON.stringify(profileForType(0))]
-    );
-    if (!r.affectedRows) return fail(res, 'error');
-    await db.query('INSERT INTO problemSample(pid,samples,updateTime) VALUES (?,?,?)', [
-      r.insertId,
-      JSON.stringify([]),
-      new Date(),
-    ]);
-    return ok(res, { pid: r.insertId });
+    const pid = await insertProblemRow(req.session.uid, PROBLEM_SCOPE.MAIN);
+    if (!pid) return fail(res, 'error');
+    return ok(res, { pid });
   }),
 ];
 
@@ -549,8 +581,11 @@ exports.updateProblem = [
     if (info.level < 0 || info.level > 5) return fail(res, '难度评级格式错误');
 
     info.isPublic = info.isPublic ? 1 : 0;
-    const currentProblem = await db.one('SELECT isPublic FROM problem WHERE pid=?', [pid]);
+    const currentProblem = await db.one('SELECT isPublic,scope FROM problem WHERE pid=?', [pid]);
     if (!currentProblem) return fail(res, '题目不存在');
+    // 个人题目对全站不可见是它的定义，公开只能走「申请入库」审核。
+    // problemAuth 已按 scope 忽略 isPublic，这里再把写入侧钉死。
+    if (isPersonalScope(currentProblem.scope)) info.isPublic = 0;
     // 题型 / 评测方式（type）已由统一评测流程（judgeProfile / saveJudgeProfile）独占，
     // 题面编辑不再改动 type，避免互相覆盖。
     const normalizedSamples = Array.isArray(info.samples) ? normalizeProblemSamples(info.samples) : null;
@@ -616,6 +651,9 @@ exports.getProblemList = handler(async (req, res) => {
 
   // 注意：原实现里 list 用 (title LIKE ? OR description LIKE ?)，而 count 只看 title — 这里统一用同一份条件以避免漂移
   const cond = [
+    // 主题库列表永远只有 scope=MAIN。个人题库有自己的列表接口
+    // （api/problem/personal.js#getPersonalProblemList），列的字段也不一样。
+    [`scope=${PROBLEM_SCOPE.MAIN}`],
     visibilityCond,
     ['publisher=?', filter.publisherUid],
     ['level=?', filter.level],
@@ -655,6 +693,8 @@ exports.getProblemInfo = handler(async (req, res) => {
     [pid]
   );
   if (!row) return fail(res, '无权限查看或未找到此题目');
+  // 个人题库标记：题目页/编辑页据此换掉「隐藏」图标并显示入库入口。
+  row.personal = auth.personal;
   // typeId = raw integer (frontend uses this for branching answer-problem UI);
   // type = localized label (existing displays read this).
   row.typeId = row.type;
@@ -707,9 +747,12 @@ exports.setProblemPublic = handler(async (req, res) => {
   if (![true, false, 1, 0, '1', '0'].includes(req.body.isPublic)) return fail(res, 'isPublic格式错误');
 
   const isPublic = normalizeBool(req.body.isPublic) ? 1 : 0;
-  const problem = await db.one('SELECT pid,isPublic,publisher FROM problem WHERE pid=?', [pid]);
+  const problem = await db.one('SELECT pid,isPublic,publisher,scope FROM problem WHERE pid=?', [pid]);
   if (!problem) return enumError(res, 'NO_SUCH_PROBLEM', '题目不存在');
   if (!(await problemAuth(req, pid)).manage) return enumError(res, 'PERMISSION_DENIED', '权限不足');
+  if (isPersonalScope(problem.scope) && isPublic) {
+    return enumError(res, 'PERSONAL_PROBLEM', '个人题目无法直接公开，请提交入库申请由题目管理员审核');
+  }
 
   await db.query('UPDATE problem SET isPublic=? WHERE pid=?', [isPublic, pid]);
   await db.query('UPDATE submission SET isPublic=? WHERE pid=? AND cid=0', [isPublic, pid]).catch(() => {});
@@ -721,7 +764,7 @@ exports.deleteProblem = handler(async (req, res) => {
   const pid = await resolveProblemPid(req.body);
   if (!pid) return enumError(res, 'NO_SUCH_PROBLEM', '题目不存在');
 
-  const problem = await db.one('SELECT pid,title,isPublic,publisher FROM problem WHERE pid=?', [pid]);
+  const problem = await db.one('SELECT pid,title,isPublic,publisher,scope FROM problem WHERE pid=?', [pid]);
   if (!problem) return enumError(res, 'NO_SUCH_PROBLEM', '题目不存在');
   if (!canDeleteProblemByPolicy(req, problem)) return enumError(res, 'PERMISSION_DENIED', '权限不足');
   const submissions = await db.query('SELECT sid FROM submission WHERE pid=?', [pid]).catch(() => []);
@@ -737,6 +780,7 @@ exports.deleteProblem = handler(async (req, res) => {
       await tryQuery('DELETE FROM submission WHERE sid IN (?)', [part]);
     }
     await tryQuery('DELETE FROM contestProblem WHERE pid=?', [pid]);
+    await tryQuery('DELETE FROM problemPromotion WHERE pid=?', [pid]);
     await tryQuery('DELETE FROM problemSolution WHERE pid=?', [pid]);
     await tryQuery('DELETE FROM problemSample WHERE pid=?', [pid]);
     await tryQuery('UPDATE discussion SET pid=NULL WHERE pid=?', [pid]);
@@ -1430,7 +1474,8 @@ exports.deleteProblemTag = handler(async (req, res) => {
 
 exports.getProblemPublishers = handler(async (req, res) => {
   const data = await db.query(
-    'SELECT DISTINCT(p.publisher),u.name FROM problem p INNER JOIN userInfo u WHERE p.publisher=u.uid'
+    'SELECT DISTINCT(p.publisher),u.name FROM problem p INNER JOIN userInfo u WHERE p.publisher=u.uid AND p.scope=?',
+    [PROBLEM_SCOPE.MAIN]
   );
   return res.status(200).send(data);
 });
