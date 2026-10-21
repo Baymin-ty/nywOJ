@@ -107,10 +107,9 @@ const errorToText = (error) => {
 
 const requestIp = (req) => {
   if (!req) return '';
-  const forwarded = req.headers && req.headers['x-forwarded-for'];
+  // req.session.ip is set by app.js from the trusted peer (see `trust proxy`).
+  // Falling back to raw XFF here would report a spoofable address.
   return (req.session && req.session.ip) ||
-    (typeof forwarded === 'string' && forwarded.split(',')[0].trim()) ||
-    (req.headers && req.headers['x-real-ip']) ||
     req.ip ||
     (req.socket && req.socket.remoteAddress) ||
     '';

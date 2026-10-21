@@ -295,7 +295,7 @@ cp server/config.example.json server/config.json
 
 - `DB` — MySQL/MariaDB 连接信息
 - `EMAIL` — 注册、登录验证码、改邮箱、找回密码使用的 SMTP 配置；`host/port/secure/from` 可选，未填时默认使用 163 SMTP
-- `SESSION.secret` — session 签名密钥；生产环境必须换成长随机值，也可用 `NYWOJ_SESSION_SECRET` 环境变量覆盖
+- `SESSION.secret` — **必填**：session 签名密钥，至少 16 个字符（推荐 32 字节随机 hex）；可用 `NYWOJ_SESSION_SECRET` 环境变量覆盖。缺失或仍是 `<...>` 占位符时服务拒绝启动（旧版会静默回退到公开常量，等于允许伪造任意会话 cookie）
 - `SESSION.expire` — express-session cookie 过期毫秒数
 - `HTTP.bodyLimit` — Express JSON / 表单请求体上限，默认 `64mb`；反向代理的请求体上限也应不小于此值
 - `METRICS.enabled` — 是否启动 Prometheus metrics 导出端口；开启后默认监听 `127.0.0.1:9100/metrics`
@@ -309,7 +309,7 @@ cp server/config.example.json server/config.json
   - `true`：本机同时作为调度服务端与评测机
   - `false`：本机仅作为评测机，接受来自服务端的任务推送（`/api/judge/receiveTask`）
 - `JUDGE.NAME` — 评测机标识，写入 `submission.machine` 字段
-- `JUDGE.CLIENT_KEY` — 非服务端评测机接收任务时校验的客户端 Key；由后台"评测监控"生成 / 重置
+- `JUDGE.CLIENT_KEY` — 部署级兜底 Key：非服务端评测机接收任务（`/api/judge/receiveTask`）时校验。**优先使用后台「评测监控」为每台机器生成的 `clientKey`**（可按机器禁用、重置，并可用 `allowedHosts` 限定来源 IP）；两者都不匹配时请求被拒，空 Key 一律拒绝
 - `JUDGE.CLIENT_TIMEOUT` — 服务端向远程评测机分发任务的 HTTP 超时毫秒数，默认 10000
 - `JUDGE.ALLOW_REMOTE_SANDBOX_CLIENTS` — 默认 `false`。为保证用户上传代码只在 sandbox 中运行，服务端默认不向远程评测机分发提交；确认所有远程评测机也运行 Rust sandbox 后再设为 `true`
 - `SANDBOX.url` / `SANDBOX.streamUrl` — Rust sandbox 的 HTTP 与 WebSocket 地址；默认分别为 `http://127.0.0.1:5050` 和 `ws://127.0.0.1:5050/api/stream`，可由 `NYWOJ_SANDBOX_URL` / `NYWOJ_SANDBOX_STREAM_URL` 覆盖
@@ -318,7 +318,7 @@ cp server/config.example.json server/config.json
 - `STORAGE.localRoot` — 本地运行缓存根目录；默认 `.` 表示以 `server/` 为根，判题仍从本地 `data/{pid}` 读取
 - `STORAGE.problemArchivePrefix` — 远程对象存储中题目数据归档前缀，默认 `problem-data`，对象形如 `problem-data/<pid>.zip`
 - `STORAGE.s3.*` — S3-compatible 配置：`endpoint / region / bucket / prefix / accessKeyId / secretAccessKey / forcePathStyle`
-- `STORAGE.SIGN_SECRET` / `STORAGE.SIGNED_URL_TTL` — 题目数据、提交答案输入与评测资产 signed URL 的 HMAC 密钥和默认有效期
+- `STORAGE.SIGN_SECRET` / `STORAGE.SIGNED_URL_TTL` — 题目数据、提交答案输入与评测资产 signed URL 的 HMAC 密钥和默认有效期。`SIGN_SECRET` **必填**（至少 16 字符，可用 `NYWOJ_STORAGE_SIGN_SECRET` 覆盖），缺失时服务拒绝启动；旧版的公开兜底密钥会让任何人都能伪造下载/上传 token
 - `SYNC.remote` / `SYNC.remoteDataDir` — 测试数据云端来源（见下方"云端测试数据同步"）
 
 ---

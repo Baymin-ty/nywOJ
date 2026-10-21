@@ -13,12 +13,32 @@ const localRoot = path.resolve(__dirname, storageConfig.localRoot || storageConf
 const defaultTtl = Number(storageConfig.signedUrlTTL || storageConfig.SIGNED_URL_TTL || 15 * 60);
 const archivePrefix = String(storageConfig.problemArchivePrefix || storageConfig.archivePrefix || 'problem-data')
   .replace(/^\/+|\/+$/g, '');
-const signSecret = String(
-  storageConfig.signSecret ||
-  storageConfig.SIGN_SECRET ||
-  process.env.NYWOJ_STORAGE_SIGN_SECRET ||
-  'nywoj-local-storage-signing-secret'
-);
+// Signed URLs (test data / answers / assets / exports) are protected only by
+// this HMAC key. A public fallback would let anyone mint their own tokens and
+// download answer files, so refuse to start without a real secret.
+const isPlaceholder = (value) => {
+  const text = String(value == null ? '' : value).trim();
+  return !text || /^<.*>$/.test(text);
+};
+
+const resolveSignSecret = () => {
+  const raw = storageConfig.signSecret ||
+    storageConfig.SIGN_SECRET ||
+    process.env.NYWOJ_STORAGE_SIGN_SECRET;
+  if (isPlaceholder(raw)) {
+    throw new Error(
+      'STORAGE.SIGN_SECRET 未配置（或仍是 <...> 占位符）。请在 server/config.json 设置长度至少 16 的随机值，' +
+      '或设置环境变量 NYWOJ_STORAGE_SIGN_SECRET。启动已中止。'
+    );
+  }
+  const secret = String(raw).trim();
+  if (secret.length < 16) {
+    throw new Error('STORAGE.SIGN_SECRET 太短：请使用至少 16 个字符的随机值。启动已中止。');
+  }
+  return secret;
+};
+
+const signSecret = resolveSignSecret();
 
 const toBase64Url = (value) =>
   Buffer.from(value)

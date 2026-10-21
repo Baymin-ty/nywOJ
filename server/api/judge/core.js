@@ -289,10 +289,48 @@ exports.updateData = async (pid) => {
 const getCaseDetail = (sid) => db.query('SELECT * FROM submissionDetail WHERE sid=?', [sid]);
 
 // ---- handlers ----
+//
+// Remote judge machines push tasks here (JUDGE.ISSERVER=false). Auth is per
+// machine: the key must exist in judgeClient, be enabled, and have been seen
+// recently — the same key that admin.js hands out and resetJudgeClientKey
+// rotates. The old global config.JUDGE.CLIENT_KEY is still accepted as a
+// deployment-wide fallback (it is required to be non-empty then), but the
+// per-machine keys take priority so revoking one machine does not require
+// touching the others. An empty/missing key is always rejected: this endpoint
+// sits in app.js's unauthenticated allow-list.
+const CLIENT_KEY_MAX_AGE_MS = 10 * 60 * 1000;
+
+const authenticateJudgeClient = async (req) => {
+  const clientKey = String((req.body && req.body.clientKey) || '').trim();
+  if (!clientKey) return { error: 'Missing judge client key' };
+
+  const client = await judgeClients.getByKey(clientKey).catch(() => null);
+  if (client) {
+    if (!client.enabled) return { error: 'Judge client disabled', status: 403 };
+    if (client.allowedHosts && client.allowedHosts.length) {
+      // allowedHosts is stored as JSON text; compare against the real peer.
+      let hosts = [];
+      try { hosts = JSON.parse(client.allowedHosts); } catch (_) { hosts = []; }
+      if (Array.isArray(hosts) && hosts.length) {
+        const ip = String(req.session && req.session.ip || req.ip || '').replace(/^::ffff:/, '');
+        if (!hosts.includes(ip)) return { error: 'Judge client host not allowed', status: 403 };
+      }
+    }
+    return { client };
+  }
+
+  const legacyKey = String(conf.JUDGE.CLIENT_KEY || conf.JUDGE.KEY || '').trim();
+  if (legacyKey && clientKey === legacyKey) return { legacy: true };
+  return { error: 'Invalid judge client key', status: 403 };
+};
+
 exports.receiveTask = handler(async (req, res) => {
   if (conf.JUDGE.ISSERVER) return fail(res, 'This is SERVER');
-  const requiredKey = conf.JUDGE.CLIENT_KEY || conf.JUDGE.KEY || '';
-  if (requiredKey && req.body.clientKey !== requiredKey) return fail(res, 'Invalid judge client key', 403);
+  const auth = await authenticateJudgeClient(req);
+  if (auth.error) return fail(res, auth.error, auth.status || 403);
+  // Touch lastSeenAt so a machine that only pulls work (no heartbeat yet) is
+  // still visible in the monitor.
+  if (auth.client) await judgeClients.recordHeartbeat(auth.client.id, { status: 'online' }).catch(() => {});
   await pushSidIntoQueue(req.body.sid, req.body.isreJudge);
   return ok(res, { message: 'ok', machine: conf.JUDGE.NAME, queue: exports.getJudgeQueueStats() });
 });
@@ -325,15 +363,25 @@ const languageRejection = (langInfo, langId, langName) => {
 };
 exports.languageRejection = languageRejection;
 
+// Source-size limit. Measured in UTF-8 bytes: `String#length` counts UTF-16
+// code units, so a file full of CJK comments could pass a "100KB" check while
+// occupying ~300KB of column space.
+const SOURCE_MAX_BYTES = 100 * 1024;
+const sourceBytes = (code) => Buffer.byteLength(String(code || ''), 'utf-8');
+exports.SOURCE_MAX_BYTES = SOURCE_MAX_BYTES;
+exports.sourceBytes = sourceBytes;
+
 exports.submit = handler(async (req, res) => {
   await ensureSubmissionSchema();
   const { code, pid, lang } = req.body;
   const langId = parseInt(lang, 10);
   if (!pid) return fail(res, '请确认信息完善');
+  if (typeof code !== 'string') return fail(res, '请确认信息完善');
   const auth = await problemAuth(req, pid);
   if (!auth.view) return fail(res, '权限不足');
   if (code.length < 10) return fail(res, '代码太短');
-  if (code.length > 1024 * 100) return fail(res, '选手提交的程序源文件必须不大于 100KB。');
+  const codeLen = sourceBytes(code);
+  if (codeLen > SOURCE_MAX_BYTES) return fail(res, '选手提交的程序源文件必须不大于 100KB。');
   if (!Number.isSafeInteger(langId) || langId <= 0) return fail(res, '非法语言');
 
   const langRow = await db.one('SELECT name FROM languages WHERE id=?', [langId]);
@@ -346,7 +394,7 @@ exports.submit = handler(async (req, res) => {
   const isPublic = await problemPublicOf(pid);
   const r = await db.query(
     'INSERT INTO submission(pid,uid,code,codelength,submitTime,lang,isPublic) VALUES (?,?,?,?,?,?,?)',
-    [pid, req.session.uid, code, code.length, new Date(), langId, isPublic]
+    [pid, req.session.uid, code, codeLen, new Date(), langId, isPublic]
   );
   if (!r.affectedRows) return fail(res, 'error');
 

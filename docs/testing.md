@@ -18,7 +18,16 @@ runner 按清单顺序 fork 执行每个脚本，任一非零退出即整体失�
 | `auth/test_admin.js` | 管理员操作 / 审计 / 用户改名封禁（115 断言） |
 | `auth/http_access_smoke.js` | HTTP 路由鉴权冒烟（真实 server 子进程，48 断言） |
 | `test/logic/contest_standings.test.js` | 榜单事件回放引擎五赛制计分 / 封榜掩码 / 组队聚合（23 断言） |
+| `test/logic/notification.test.js` | 站内通知 push / 幂等 / 未读数 |
+| `test/logic/rateLimit.test.js` | 限流令牌桶放行 / 429 / 独立计数 |
+| `test/logic/clarification.test.js` | 赛内提问提问 / 回复 / 公告 / 可见性 / 通知 |
+| `test/logic/virtual.test.js` | 虚拟参赛官方榜不变量 / 合榜 / 虚拟时钟 / 封榜 / 结算 |
+| `test/logic/resolver.test.js` | 滚榜 sealed + pendingCells 推导终榜一致性 |
+| `test/logic/problem_archive.test.js` | 完整题目包 v2 字段 / 数据 / SPJ 资产往返断言 |
+| `test/logic/compile_plan.test.js` | 多语言编译配置按语言解析 / 占位符 / 校验 / 体检 |
 | `test/logic/personal_problem.test.js` | 个人题库可见性隔离 / 入库申请门槛 / 审核转正 / 统计隔离（39 断言） |
+| `test/logic/pagination_guards.test.js` | 分页上下限（负数/超大 pageSize、pageId 上限）+ 启动密钥缺失即失败 |
+| `test/logic/receive_task_auth.test.js` | `/api/judge/receiveTask` 逐机 clientKey / 禁用 / allowedHosts / 部署级兜底 key |
 
 ## e2e 层脚本
 

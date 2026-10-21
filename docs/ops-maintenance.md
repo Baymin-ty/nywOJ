@@ -110,7 +110,7 @@ scp -P 2222 code.tar.gz dist.tar.gz root@114.28.145.95:/root/
 
 ```bash
 mkdir /root/nywoj-new && tar xzf /root/code.tar.gz -C /root/nywoj-new
-cp  /root/nywoj/server/config.json          /root/nywoj-new/server/
+cp  /root/nywoj/server/config.json          /root/nywoj-new/server/   # 必须含 SESSION.secret 与 STORAGE.SIGN_SECRET
 cp -a /root/nywoj/server/data               /root/nywoj-new/server/
 cp -a /root/nywoj/server/answerSubmissions  /root/nywoj-new/server/
 mv /root/nywoj /root/nywoj-old-$(date +%Y%m%d) && mv /root/nywoj-new /root/nywoj
@@ -169,7 +169,26 @@ deploy/upgrade/cloud-upgrade.sh --skip-db --skip-profile --skip-audit --skip-web
 所有远程机都确认只在 sandbox 内执行用户代码后，主站才能开
 `JUDGE.ALLOW_REMOTE_SANDBOX_CLIENTS=true`。
 
-## 10. 历史坑备忘
+## 10. 配置必填项（2026-10 起）
+
+后端启动时会校验两把密钥，缺失或仍是 `<...>` 占位符则**直接拒绝启动**
+（`server/sessionSecret.js`、`server/storage.js`）：
+
+| 键 | 作用 | 生成 |
+|----|------|------|
+| `SESSION.secret`（或 `NYWOJ_SESSION_SECRET`） | 会话 cookie 签名 | `openssl rand -hex 32` |
+| `STORAGE.SIGN_SECRET`（或 `NYWOJ_STORAGE_SIGN_SECRET`） | 测试数据 / 答案 / 资产 signed URL 的 HMAC | `openssl rand -hex 32` |
+
+升级已有部署时如果日志里出现「SESSION.secret 未配置」或「STORAGE.SIGN_SECRET 未配置」，
+补齐后重启即可；换 `STORAGE.SIGN_SECRET` 只会让已签发的下载链接失效，不影响数据。
+
+另外：`app.set('trust proxy', 'loopback')` 只信任来自本机 nginx 的 `X-Forwarded-For`，
+nginx 侧必须用 `proxy_set_header X-Forwarded-For $remote_addr;`（模板见
+`deploy/upgrade/nginx-nywoj.conf`）。**生产机上的 `/etc/nginx/nginx.conf` 要手工同步这一行**
+——它不在仓库里。不要用 `$proxy_add_x_forwarded_for`：那会把客户端自带的 XFF 拼在最前面，
+配合旧代码（取第一段）就能冒充任意 IP、绕过按 IP 的限流与审计。
+
+## 11. 历史坑备忘
 
 - **测试数据丢失**（2026-07 已修复）：一次手工部署把 `server/data` 只留了 11 题，
   完整数据在旧副本 `server_/data` 里找回（含 9 道 SPJ 题的 `checker.cpp`）。
@@ -177,5 +196,6 @@ deploy/upgrade/cloud-upgrade.sh --skip-db --skip-profile --skip-audit --skip-web
 - **Referer 白名单**：`server/app.js` 的 `whiteList` 必须包含所有对外域名
   （含裸域 `https://niyiwei.com`），漏了会导致浏览器全部 API 403 而 curl 正常。
 - **npm lockfile 混源**：见 §2。
+- **`server/config.json` 曾进过公开仓库历史**（2026-10 发现）：SMTP 授权码与旧 DB 口令需视为已泄露。已在代码层改为缺失密钥拒绝启动，但历史提交仍可被 clone，务必轮换凭据（并考虑重写历史）。
 - **国内构建慢**：sandbox 构建见 §4 的 `RUST_SANDBOX_CN_MIRRORS`；docker 镜像源已在
   `/etc/docker/daemon.json` 配置 1ms.run / daocloud。

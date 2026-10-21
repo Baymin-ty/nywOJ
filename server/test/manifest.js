@@ -19,6 +19,8 @@ module.exports = {
     { path: 'test/logic/problem_archive.test.js', desc: '完整题目包 v2 字段 / 数据 / SPJ 资产往返断言' },
     { path: 'test/logic/compile_plan.test.js', desc: '多语言编译配置 按语言解析/占位符/校验/体检' },
     { path: 'test/logic/personal_problem.test.js', desc: '个人题库 可见性隔离/入库申请/审核转正/统计隔离' },
+    { path: 'test/logic/pagination_guards.test.js', desc: '分页上下限 / 启动密钥缺失即失败' },
+    { path: 'test/logic/receive_task_auth.test.js', desc: 'receiveTask 逐机 key / 禁用 / allowedHosts / 兜底 key' },
   ],
   e2e: [
     { path: 'test/e2e/judge_types.js', desc: '判题六题型真 worker + 活沙箱', needs: 'sandbox' },

@@ -495,7 +495,7 @@ CREATE TABLE IF NOT EXISTS `submission` (
   `uid` int(11) NOT NULL,
   `pid` int(11) NOT NULL,
   `cid` int(11) NOT NULL DEFAULT 0,
-  `code` text NOT NULL,
+  `code` mediumtext NOT NULL,
   `judgeResult` int(11) NOT NULL DEFAULT 0,
   `time` int(11) NOT NULL DEFAULT 0,
   `memory` int(11) NOT NULL DEFAULT 0,

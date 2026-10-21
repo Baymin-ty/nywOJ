@@ -4,7 +4,7 @@ const app = express()
 const cors = require('cors')
 const router = require('./router')
 const config = require('./config.json')
-const { sessionSecret, usingLegacySessionSecret } = require('./sessionSecret')
+const { sessionSecret } = require('./sessionSecret')
 const requestBodyLimit = process.env.NYWOJ_BODY_LIMIT ||
   (config.HTTP && config.HTTP.bodyLimit) ||
   (config.http && config.http.bodyLimit) ||
@@ -24,6 +24,16 @@ app.use(refererCheck(whiteList, { allowEmpty: true }));
 
 const sessionStore = new MySQLStore(options);
 
+// Behind nginx: the proxy overwrites X-Forwarded-For / X-Real-IP with the real
+// peer address (see deploy/upgrade/nginx-nywoj.conf). Never trust a client to
+// describe itself — trusting the left-most XFF let anyone pick their own "IP"
+// and dodge every per-IP rate limit, email-code throttle and audit trail.
+//
+// 'loopback' rather than a hop count: only requests arriving from 127.0.0.1
+// (our nginx, same host) may carry an XFF at all. A direct connection to :1234
+// from anywhere else is treated as its own IP no matter what headers it sends.
+app.set('trust proxy', 'loopback');
+
 app.use(session({
   store: sessionStore,
   secret: sessionSecret,
@@ -32,10 +42,6 @@ app.use(session({
   cookie: { maxAge: parseInt(config.SESSION.expire) },
   name: 'token'
 }));
-
-if (usingLegacySessionSecret) {
-  console.warn('SESSION.secret is not configured; using the legacy compatibility secret.');
-}
 const parser = require('ua-parser-js');
 const db = require('./db');
 const { syncPermissionCatalog } = require('./auth/sync');
@@ -43,12 +49,15 @@ const { attachPermissions } = require('./auth/middleware');
 const metrics = require('./metrics');
 const eventReporter = require('./eventReporter');
 
+// Client IP, for rate limiting, audit logs and ip2region. `req.ip` honours the
+// `trust proxy` setting above: with one trusted proxy it is the address nginx
+// appended, i.e. the real peer — not whatever the browser claimed in its own
+// X-Forwarded-For header. Direct (non-proxied) requests fall back to the socket.
+const normalizeIp = (ip) => String(ip || '').replace(/^::ffff:/, '');
+
 app.use((req, res, next) => {
-  const ip = req.headers['x-forwarded-for']?.split(',')[0] ||
-    req.headers['x-real-ip'] ||
-    req.socket.remoteAddress ||
-    null;
-  if (ip === null)
+  const ip = normalizeIp(req.ip || (req.socket && req.socket.remoteAddress) || '');
+  if (!ip)
     res.status(403).end('403 Forbidden');
   else {
     req.session.ip = ip;

@@ -19,5 +19,11 @@ cfg.JUDGE.NAME = 'ci';
 // CI 关闭限流，避免拖慢/干扰测试
 cfg.SECURITY = { enabled: false };
 
+// 启动硬性要求的两把密钥：真实部署必须自填，CI 用固定测试值即可。
+// （SSOT：sessionSecret.js / storage.js 会在缺失或仍是占位符时拒绝启动。）
+cfg.SESSION.secret = process.env.NYWOJ_SESSION_SECRET || 'ci-only-session-secret-0123456789abcdef';
+cfg.STORAGE = cfg.STORAGE || {};
+cfg.STORAGE.SIGN_SECRET = process.env.NYWOJ_STORAGE_SIGN_SECRET || 'ci-only-storage-sign-secret-0123456789';
+
 fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(cfg, null, 2));
 console.log(`ci config.json 已生成 -> ${cfg.DB.username}@${cfg.DB.host}:${cfg.DB.port}/${cfg.DB.databasename}`);

@@ -423,8 +423,11 @@ exports.submit = handler(async (req, res) => {
   const { code, cid, idx, lang } = req.body;
   const uid = req.session.uid;
   if (!cid || !idx) return fail(res, '请确认信息完善');
+  if (typeof code !== 'string') return fail(res, '请确认信息完善');
   if (code.length < 10) return fail(res, '代码太短');
-  if (code.length > 1024 * 100) return fail(res, '选手提交的程序源文件必须不大于 100KB。');
+  // Byte count, not UTF-16 length — see judge/core.js sourceBytes.
+  const codeLen = Buffer.byteLength(code, 'utf-8');
+  if (codeLen > 1024 * 100) return fail(res, '选手提交的程序源文件必须不大于 100KB。');
   // 失败信息顺序与旧版一致：先查报名，再查比赛存在/时间窗。
   // 报名判定走 view.isReged（正式报名或活跃 VP 会话都算），VP 的时间窗由
   // policy 的虚拟时钟推导。
@@ -462,7 +465,7 @@ exports.submit = handler(async (req, res) => {
   const insertId = await db.tx(async (tx) => {
     const r = await tx.query(
       'INSERT INTO submission(pid,uid,code,codelength,submitTime,cid,lang,judgeScope,virtualId) VALUES (?,?,?,?,?,?,?,?,?)',
-      [pinfo.pid, uid, code, code.length, new Date(), cid, lang, judgeScope, vid]
+      [pinfo.pid, uid, code, codeLen, new Date(), cid, lang, judgeScope, vid]
     );
     if (!r.affectedRows) throw new Error('insert failed');
     if (!vid) {
