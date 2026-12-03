@@ -92,7 +92,7 @@
               </div>
               <template #tip>
                 <div class="el-upload__tip">
-                  ZIP file with a size less than 200 MB
+                  ZIP 不超过 128 MB，解压后不超过 256 MB
                 </div>
               </template>
             </el-upload>

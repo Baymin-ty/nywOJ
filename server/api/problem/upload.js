@@ -18,7 +18,10 @@ const {
   safeResolve,
 } = require('./archive');
 
-const CASE_MAX_TOTAL_SIZE = 200 * 1024 * 1024; // 200MB limit
+const CASE_MAX_ZIP_SIZE = 128 * 1024 * 1024; // 128MB cap on the uploaded zip
+const CASE_MAX_TOTAL_SIZE = 256 * 1024 * 1024; // 256MB cap on the extracted contents
+// This uid is exempt from both caps (path safety checks still apply).
+const CASE_UNLIMITED_UID = 1;
 const PROFILE_MAX_BYTES = 256 * 1024;
 const DATA_ROOT = path.resolve(__dirname, '..', '..', 'data');
 const CASE_TMP_DIR = path.resolve(__dirname, '..', '..', 'tmp', 'caseUpload');
@@ -101,21 +104,52 @@ const validateZip = (zipPath, unlimited, maxTotalSize) => {
   });
 };
 
+// uid of whoever is uploading: the signed token's uid for signed uploads,
+// otherwise the logged-in session's uid.
+const caseUploaderUid = (req) => {
+  const signed = req.signedProblemAccess;
+  return Number((signed && signed.uid) || (req.session && req.session.uid)) || 0;
+};
+
+const isCaseUploadUnlimited = (req) => caseUploaderUid(req) === CASE_UNLIMITED_UID;
+
 const caseUpload = () => {
-  return multer({
-    fileFilter: (req, file, cb) => {
-      cb(null, true);
+  const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+      fs.mkdirSync(CASE_TMP_DIR, { recursive: true });
+      cb(null, CASE_TMP_DIR);
     },
-    storage: multer.diskStorage({
-      destination: (req, file, cb) => {
-        fs.mkdirSync(CASE_TMP_DIR, { recursive: true });
-        cb(null, CASE_TMP_DIR);
-      },
-      filename: (req, file, cb) => {
-        cb(null, `${randomSuffix()}.zip`);
-      }
-    })
+    filename: (req, file, cb) => {
+      cb(null, `${randomSuffix()}.zip`);
+    }
   });
+  const limited = multer({ storage, limits: { fileSize: CASE_MAX_ZIP_SIZE } });
+  const unlimited = multer({ storage });
+  const limitMB = Math.round(CASE_MAX_ZIP_SIZE / 1024 / 1024);
+  const tooLarge = (res) => res.status(202).send({ err: `ZIP 文件超过 ${limitMB}MB 限制` });
+  return {
+    single: (field) => {
+      const limitedSingle = limited.single(field);
+      const unlimitedSingle = unlimited.single(field);
+      return (req, res, next) => {
+        if (isCaseUploadUnlimited(req)) return unlimitedSingle(req, res, next);
+        // Reject early when the declared body is already over the cap
+        // (small slack for multipart boundaries and other fields).
+        const declared = Number(req.headers['content-length']) || 0;
+        if (declared > CASE_MAX_ZIP_SIZE + 1024 * 1024) {
+          res.set('Connection', 'close');
+          return tooLarge(res);
+        }
+        return limitedSingle(req, res, (err) => {
+          if (err && err.code === 'LIMIT_FILE_SIZE') {
+            removeIfExists(req.file && req.file.path);
+            return tooLarge(res);
+          }
+          return next(err);
+        });
+      };
+    },
+  };
 };
 
 const removeArchiveNoise = (dir) => {
@@ -358,7 +392,7 @@ const handleCaseUpload = async (req, res) => {
       return res.status(403).end('403 Forbidden');
     }
 
-    const validation = await validateZip(req.file.path, req.can('problem.manage.any'), CASE_MAX_TOTAL_SIZE);
+    const validation = await validateZip(req.file.path, isCaseUploadUnlimited(req), CASE_MAX_TOTAL_SIZE);
     if (!validation.ok) {
       removeIfExists(req.file.path);
       return res.status(202).send({ err: validation.err });
